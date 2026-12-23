@@ -11,7 +11,11 @@ def get_model():
     from sentence_transformers import SentenceTransformer
 
     # CPU keeps GPU memory free for Ollama.
-    return SentenceTransformer(EMBEDDING_MODEL_NAME, device="cpu")
+    try:
+        # Avoids network calls, which could stall a worker, once the model is downloaded.
+        return SentenceTransformer(EMBEDDING_MODEL_NAME, device="cpu", local_files_only=True)
+    except OSError:
+        return SentenceTransformer(EMBEDDING_MODEL_NAME, device="cpu")
 
 
 def embed_texts(texts: Sequence[str]) -> list[list[float]]:

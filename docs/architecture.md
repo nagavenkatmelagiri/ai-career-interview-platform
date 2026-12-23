@@ -18,7 +18,7 @@ flowchart LR
 ## Boundaries
 
 - `backend/apps/` holds the domain apps. They own all database access, API endpoints and Celery tasks.
-- `backend/ai/` holds parsing, embedding and LLM code. It never imports Django. Callers pass in plain data and configuration, and get plain data back.
+- `backend/ai/` holds parsing, skill matching, embedding and LLM code. It never imports Django. Callers pass in plain data and configuration, and get plain data back.
 - `backend/core/` holds shared base models.
 
 ## Decisions
@@ -45,6 +45,23 @@ The parser runs in stages: `extract` (file to text), `clean` (normalize), `secti
 `Resume.parsed_json` holds the parser output, or `{"error": {"code", "message"}}` when parsing failed.
 
 **Limits:** 5 MB, 15 PDF pages, English headings. Scanned resumes are rejected because there is no OCR.
+
+## Resume analysis
+
+After a successful parse, `resumes.parse` queues a separate `resumes.analyze` task (`apps/resumes/analysis.py`):
+
+1. `ai/skills/matcher.py` finds names and aliases from the `Skill` table and saves new ones as `ResumeSkill` rows, with the line they came from. Existing rows are never changed, so a person's edits and removals are kept.
+2. `ai/embeddings/documents.py` splits the resume into chunks that fit the model and saves their length-weighted average as `Resume.embedding`. Contact details are left out.
+
+If analysis fails, the error is logged and the resume stays `COMPLETED`, because its text is still usable. `manage.py analyze_resumes` finds and retries resumes without an embedding. Document size, chunk count (40) and offline model loading bound the work, because Windows workers ignore Celery time limits.
+
+**Accuracy limits**
+
+- Matching finds only listed names and aliases, in English. It does not understand negation ("no Java experience") or employers named after a product.
+- Names that are also ordinary words, such as "Go", need evidence: an item in a skills list, or exact capitals next to another skill or technical noun. Some real mentions in prose are missed as a result.
+- The education and interests sections are not searched for skills.
+- One vector represents a whole resume, so search ranks overall similarity and cannot point to a section.
+- Semantic search always returns the nearest results, even when nothing is relevant. `distance` shows how close they are.
 
 ## Constraints
 

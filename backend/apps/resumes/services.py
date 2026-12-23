@@ -71,6 +71,18 @@ def process_resume(resume_id) -> None:
     except Exception:
         _mark_failed(resume_id, "internal_error", "Something went wrong while reading the resume.")
         raise
+    else:
+        transaction.on_commit(lambda: _enqueue_analysis(resume_id))
+
+
+def _enqueue_analysis(resume_id) -> None:
+    from apps.resumes.tasks import analyze_resume_task
+
+    try:
+        analyze_resume_task.delay(str(resume_id))
+    except OperationalError:
+        # Parsing succeeded, so the status stays COMPLETED. `manage.py analyze_resumes` catches up.
+        logger.exception("Could not queue analysis of resume %s", resume_id)
 
 
 def _mark_failed(resume_id, code: str, message: str) -> None:

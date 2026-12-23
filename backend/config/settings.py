@@ -115,6 +115,8 @@ CELERY_RESULT_BACKEND = env('REDIS_URL')
 CELERY_ACCEPT_CONTENT = ['json']
 CELERY_TASK_SERIALIZER = 'json'
 CELERY_RESULT_SERIALIZER = 'json'
+# Lets separate environments, including tests, share one Redis without taking each other's tasks.
+CELERY_TASK_DEFAULT_QUEUE = env('CELERY_QUEUE', default='celery')
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
 CELERY_TASK_TRACK_STARTED = True
 # Enforced only by the prefork pool (Linux). The solo and threads pools used on
