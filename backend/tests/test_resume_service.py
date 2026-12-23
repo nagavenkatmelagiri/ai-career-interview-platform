@@ -10,7 +10,7 @@ from kombu.exceptions import OperationalError
 from ai.parsing.errors import ResumeParseError
 from apps.resumes import services
 from apps.resumes.models import ParsingStatus, Resume
-from apps.resumes.tasks import parse_resume_task
+from apps.resumes.tasks import analyze_resume_task, parse_resume_task
 
 pytestmark = pytest.mark.django_db
 PDF = (Path(__file__).parent / "fixtures" / "resumes" / "single_column.pdf").read_bytes()
@@ -32,6 +32,7 @@ def upload(user, data=PDF, name="cv.pdf"):
 
 def test_upload_queues_and_parses(user, monkeypatch, django_capture_on_commit_callbacks):
     monkeypatch.setattr(parse_resume_task, "delay", parse_resume_task)  # Run inline.
+    monkeypatch.setattr(analyze_resume_task, "delay", lambda resume_id: None)
     with django_capture_on_commit_callbacks(execute=True):
         resume = upload(user)
         assert resume.status == ParsingStatus.PENDING

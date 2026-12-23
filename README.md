@@ -2,7 +2,7 @@
 
 A platform that analyzes resumes, compares them with job descriptions, identifies skill gaps and runs AI-assisted mock interviews. AI models run locally.
 
-**Status:** environment, foundations and resume parsing (PDF and DOCX) are complete. Skill matching, job analysis, domain APIs and the frontend are not implemented yet.
+**Status:** environment, resume parsing (PDF and DOCX), skill matching and semantic search are complete. Job analysis, match scoring, domain APIs and the frontend are not implemented yet.
 
 ## Stack
 
@@ -39,6 +39,7 @@ python -m venv venv
 venv\Scripts\python -m pip install -r requirements/dev.txt
 Copy-Item .env.example .env   # then fill in SECRET_KEY and the database password
 venv\Scripts\python manage.py migrate
+venv\Scripts\python manage.py load_skills   # adds the skill list and its embeddings
 venv\Scripts\python manage.py runserver
 ```
 
@@ -57,6 +58,16 @@ From `backend/`. This prints the result and stores nothing:
 ```powershell
 venv\Scripts\python -m ai.parsing C:\path\to\resume.pdf
 ```
+
+## Maintenance commands
+
+All are safe to repeat and accept `--dry-run`:
+
+| Command | Purpose |
+|---|---|
+| `load_skills` | Add or update skills from `apps/skills/data/skills.json`, then build missing embeddings |
+| `embed_skills` | Rebuild embeddings of skills whose name or aliases changed outside the list |
+| `analyze_resumes` | Find skills and build embeddings for parsed resumes that have none (`--all` for every one) |
 
 ## Tests
 

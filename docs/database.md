@@ -16,6 +16,17 @@ PostgreSQL 16 with pgvector, accessed through the Django ORM. The models in `bac
 
 Every domain table has a UUID primary key plus `created_at`, `updated_at`, `is_deleted` and `deleted_at`. Default queries **do not** filter out soft-deleted rows.
 
+## Skill list
+
+`backend/apps/skills/data/skills.json` is the source of truth for the skills it lists. `manage.py load_skills` validates the file and then, in one transaction, creates missing skills and updates changed ones, matching on `name`.
+
+- No name or alias may belong to two skills, ignoring case. This includes skills already in the database.
+- Skills that are not in the file are never changed or deleted, except that a missing embedding is filled in.
+- Renaming a skill in the file creates a new skill and leaves the old one.
+- `ambiguous` marks names that are also ordinary words, such as "Go". It guides text matching and is not stored in the database.
+
+A skill's embedding is built from its name and aliases. `load_skills` rebuilds it when the aliases change; run `embed_skills` after editing skills any other way.
+
 ## Vector search
 
 Skills, resumes and job descriptions each have a 384-dimension embedding with an HNSW index built for cosine distance. Use `CosineDistance`; other distance functions cannot use the index.
@@ -28,6 +39,8 @@ matches = (
     .order_by(CosineDistance("embedding", job.embedding))[:5]
 )
 ```
+
+HNSW applies filters such as the owner after it picks candidates, so a filtered query can return too few rows. `core.vector_search.nearest` handles this with iterative scans (pgvector 0.8 or later) and an exact scan as a fallback. Use it through `search_resumes(user, query)`, which only returns that user's resumes, and `search_skills(query)`.
 
 ## Migrations
 
