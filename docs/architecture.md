@@ -18,7 +18,7 @@ flowchart LR
 ## Boundaries
 
 - `backend/apps/` holds the domain apps. They own all database access, API endpoints and Celery tasks.
-- `backend/ai/` holds parsing, skill matching, embedding and LLM code. It never imports Django. Callers pass in plain data and configuration, and get plain data back.
+- `backend/ai/` holds parsing, skill matching, job reading, scoring, embedding and LLM code. It never imports Django. Callers pass in plain data and configuration, and get plain data back.
 - `backend/core/` holds shared base models.
 
 ## Decisions
@@ -62,6 +62,41 @@ If analysis fails, the error is logged and the resume stays `COMPLETED`, because
 - The education and interests sections are not searched for skills.
 - One vector represents a whole resume, so search ranks overall similarity and cannot point to a section.
 - Semantic search always returns the nearest results, even when nothing is relevant. `distance` shows how close they are.
+
+## Job analysis
+
+`create_job()` in `apps/jobs/services.py` saves pasted text (up to 20,000 characters) and queues `jobs.analyze`. `ai/jobs/requirements.py` reads it with fixed rules and no LLM:
+
+- **Required or preferred** comes from the wording ("must have", "a plus") or the section heading. A skill without such wording counts as required and is marked `assumed`.
+- **Negated skills** ("no Java experience needed") are not requirements.
+- **Years** use the lower end of a range. Statements about the company ("20 years in business") are ignored.
+- **Company boilerplate** under known headings, such as "About us" and "Benefits", is left out of matching and the embedding.
+
+Jobs have no status column. `job_status()` derives it from `parsed_requirements`: empty is pending, `{"error": {"code", "message"}}` is failed and anything else is complete. A retry keeps `JobSkill` rows and minimum years that a person entered. `manage.py analyze_jobs` retries pending and failed jobs.
+
+## Match scoring
+
+`match_resume_to_job(user, resume_id, job_id)` in `apps/matching/services.py` returns a report and saves a summary. It takes milliseconds, so it does not use Celery. Users can only match their own resumes with their own jobs; a job without an owner cannot be matched by anyone.
+
+| Part | Points | Rule |
+|---|---|---|
+| Technical skills | 65 | Matched weight / total weight. Required skills weigh 1 and preferred 0.5, times `importance_weight` |
+| Experience | 25 | Resume months / required months, up to full points |
+| Soft skills | 10 | Same rule as technical skills |
+
+- The weights live in `ai/matching/scoring.py`. Parts are rounded to two decimals and the overall score is their exact sum.
+- If the job does not mention soft skills or years, or the resume's total experience could not be read, that part is "not assessed" and its points are spread over the others in proportion.
+- If the job has no recognised technical skills, there is no score at all.
+- **Related skills** are held skills in the same category whose vectors have a similarity of at least 0.445. They are shown beside the gap but earn no points.
+- Overall text similarity is shown for information and does not affect the score.
+
+**Limits**
+
+- "PostgreSQL or MySQL" counts as two requirements, not a choice of one.
+- Experience counts all dated work, whatever the field. Years for single skills are recorded but not checked.
+- A resume without readable dates is scored on its other parts, so its score can be higher than if its experience were known to be short.
+- Similarity misses some real relatives (Docker and Kubernetes, 0.25) and accepts some weak ones (Angular and Node.js, 0.48).
+- Only listed skills are recognised, and wording rules are English only.
 
 ## Constraints
 

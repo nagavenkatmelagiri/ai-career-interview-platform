@@ -3,10 +3,9 @@ import logging
 import re
 
 from ai.embeddings.documents import embed_document
-from ai.skills.matcher import SKILLS_SECTION, SkillMatch, SkillMatcher, SkillTerms
+from ai.skills.matcher import SKILLS_SECTION, SkillMatch
 from apps.resumes.models import ParsingStatus, Resume, ResumeSkill
-from apps.skills.catalog import read_catalog
-from apps.skills.models import Skill
+from apps.skills.matching import build_matcher
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +27,7 @@ def analyze_resume(resume_id) -> None:
         return
     sections = _useful_sections(resume.parsed_json or {})
 
-    matches = _build_matcher().find(
+    matches = build_matcher().find(
         {name: text for name, text in sections.items() if name not in _IGNORED_FOR_SKILLS}
     )
     ResumeSkill.objects.bulk_create(
@@ -55,16 +54,6 @@ def _useful_sections(parsed: dict) -> dict[str, str]:
             line for line in lines if line != name and not _CONTACT_LINE.search(line)
         )
     return sections
-
-
-def _build_matcher() -> SkillMatcher:
-    # The "ambiguous" marks exist only in the skill list, not in the database.
-    ambiguous = {entry["name"]: frozenset(entry.get("ambiguous", [])) for entry in read_catalog()}
-    skills = Skill.objects.filter(is_deleted=False).values_list("pk", "name", "aliases")
-    return SkillMatcher(
-        SkillTerms(str(pk), name, tuple(aliases), ambiguous.get(name, frozenset()))
-        for pk, name, aliases in skills
-    )
 
 
 def _best_match_per_skill(matches: list[SkillMatch]) -> dict[str, SkillMatch]:
