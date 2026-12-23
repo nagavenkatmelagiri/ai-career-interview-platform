@@ -1,0 +1,24 @@
+About us
+Northwind Labs has been in business for 20 years. Our founders wrote the first version in Perl.
+
+What you'll do
+• Build and maintain REST APIs in Django
+• Review designs with product managers
+
+Requirements
+• 3+ years of experience in backend development
+• Strong Python skills
+• PostgreSQL or MySQL
+• Docker and Kubernetes
+• Good communication skills
+• No Java experience needed
+
+Nice to have
+• Redis, FastAPI
+• GraphQL
+
+Benefits
+• Learning budget for AWS certification
+• Health insurance
+
+Northwind Labs is an equal opportunity employer.

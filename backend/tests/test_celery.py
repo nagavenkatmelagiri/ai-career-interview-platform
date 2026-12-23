@@ -12,15 +12,23 @@ from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 
+from ai.parsing.parser import parse_resume
+from apps.jobs.services import JobStatus, create_job, job_status
+from apps.jobs.tasks import analyze_job_task
+from apps.matching.services import match_resume_to_job
 from apps.resumes import services
-from apps.resumes.models import ParsingStatus
+from apps.resumes.analysis import analyze_resume
+from apps.resumes.models import ParsingStatus, Resume
 from apps.resumes.search import search_resumes
 from apps.resumes.tasks import parse_resume_task
+from apps.skills.catalog import load_catalog, read_catalog
+from apps.skills.embeddings import refresh_skill_embeddings
 from apps.skills.models import Skill
 from config.celery import app, ping
 
 pytestmark = pytest.mark.integration
 PDF = Path(__file__).parent / "fixtures" / "resumes" / "single_column.pdf"
+JOB = Path(__file__).parent / "fixtures" / "jobs" / "backend_developer.txt"
 
 
 @contextmanager
@@ -86,3 +94,40 @@ def test_uploaded_resume_is_parsed_and_analyzed_by_a_real_worker(tmp_path, setti
         assert resume.embedding is not None
         assert list(resume.resume_skills.values_list("skill__name", flat=True)) == ["Python"]
         assert [r.pk for r in search_resumes(user, "Python developer")] == [resume.pk]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_job_is_analyzed_by_a_real_worker_and_matched(tmp_path, monkeypatch):
+    db = connection.settings_dict
+    assert db["NAME"].startswith("test_")
+    url = f"postgres://{db['USER']}:{db['PASSWORD']}@{db['HOST']}:{db['PORT']}/{db['NAME']}"
+    user = get_user_model().objects.create_user(username="candidate")
+    load_catalog(read_catalog())
+    refresh_skill_embeddings()
+    parsed = parse_resume(PDF.read_bytes())
+    resume = Resume.objects.create(
+        user=user, file_name="cv.pdf", storage_url="x", file_size_bytes=1, mime_type="application/pdf",
+        status=ParsingStatus.COMPLETED, raw_text=parsed.text, parsed_json=parsed.data)
+    analyze_resume(resume.pk)
+
+    with running_worker(tmp_path / "worker.log", DATABASE_URL=url) as queue:
+        monkeypatch.setattr(
+            analyze_job_task, "delay",
+            lambda job_id: analyze_job_task.apply_async([job_id], queue=queue, expires=60))
+        job = create_job(user, "Backend Developer", JOB.read_text(encoding="utf-8"))
+        deadline = time.monotonic() + 90
+        while time.monotonic() < deadline and job_status(job) is JobStatus.PENDING:
+            time.sleep(0.2)
+            job.refresh_from_db()
+        assert job_status(job) is JobStatus.COMPLETED, job.parsed_requirements
+
+    report = match_resume_to_job(user, resume.pk, job.pk)
+    # Technical: 5 of 7 required and 1 of 3 preferred = 5.5 of 8.5, x 65 = 42.06.
+    # Experience: more than the 3 years asked for = 25. Communication is not in the resume = 0.
+    assert {name: part["points"] for name, part in report["parts"].items()} == {
+        "technical": "42.06", "experience": "25.00", "soft": "0.00"}
+    assert report["overall_score"] == "67.06"
+    assert {e["skill"] for e in report["matched_skills"]} == {
+        "REST APIs", "Django", "Python", "PostgreSQL", "Docker", "Redis"}
+    assert "PostgreSQL" in [
+        held["skill"] for e in report["related_skills"] if e["skill"] == "MySQL" for held in e["related_skills_held"]]

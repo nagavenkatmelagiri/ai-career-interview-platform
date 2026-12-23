@@ -1,0 +1,3 @@
+We are hiring a data analyst for our retail team. You must have 2-4 years of experience with SQL and Excel. Python is preferred. Experience with Tableau or Power BI is essential, and knowledge of Snowflake is a plus.
+
+You will present findings to managers, so communication is a must. Teamwork matters to us.

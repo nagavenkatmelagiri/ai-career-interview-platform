@@ -33,11 +33,18 @@ _VERSION = re.compile(r"[\s.]*(?:v?\d{1,2}(?:\.\w+)*\+?)?[\s.]*")
 _LIST_CONNECTOR = re.compile(r"\s*(?:[,/|;&+(]|,\s*(?:and|or))\s*", re.IGNORECASE)
 _WORD_CONNECTOR = re.compile(r"\s+(?:and|or|with)\s+", re.IGNORECASE)
 _USED_WITH = re.compile(r"\b(?:using|in|with|via|on)\s+$", re.IGNORECASE)
+# "Proficient in Excel", "knowledge of React". Capitals are still checked.
+_EXPERIENCE_WITH = re.compile(
+    r"\b(?:experienced?|knowledge|proficien(?:t|cy)|expertise|famili(?:ar|arity)|skilled|fluen(?:t|cy)|years)"
+    r"\s+(?:with|in|of|using)\s+$",
+    re.IGNORECASE,
+)
 _SENTENCE_START = re.compile(r"(?:^|[.!?•])\s*$")
 _YEAR_NEXT = re.compile(r"\s+(?:19|20)\d{2}\b")
 _TECHNICAL_NOUN_NEXT = re.compile(
     r"\s+(?:apis?|apps?|applications|backend|charts|clusters?|components|dashboards?|databases?|developer|"
     r"engineer|formulas|framework|front-?end|functions|hooks|library|macros|methodolog(?:y|ies)|microservices?|"
+    r"experience|expertise|knowledge|skills|"
     r"modules|pipelines?|programming|queries|reports|scripts?|scripting|services|spreadsheets?|sprints?|teams?|"
     r"tests|workers?)\b",
     re.IGNORECASE,
@@ -58,6 +65,8 @@ class SkillMatch:
     text: str  # As written in the resume
     section: str
     context: str  # The line it came from
+    start: int  # Position in the section's text
+    end: int
 
 
 @dataclass(frozen=True)
@@ -129,7 +138,7 @@ class SkillMatcher:
                     accepted.add(item)
 
         return [
-            SkillMatch(item.key, original[item.start:item.end], section, _context(original, item))
+            SkillMatch(item.key, original[item.start:item.end], section, _context(original, item), item.start, item.end)
             for item in sorted(accepted, key=lambda item: item.start)
         ]
 
@@ -204,6 +213,8 @@ def _is_supported(text: str, item: _Candidate, certain: list[int]) -> bool:
     if _TECHNICAL_NOUN_NEXT.match(text, item.end):
         return True
     line_start, line_end = _line_bounds(text, item.start, item.end)
+    if _EXPERIENCE_WITH.search(text[line_start:item.start]):
+        return True
     has_skill_in_line = bisect_left(certain, line_start) < bisect_left(certain, line_end)
     if not has_skill_in_line or _starts_sentence(text, item):
         return False

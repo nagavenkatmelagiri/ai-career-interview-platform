@@ -42,6 +42,10 @@ matches = (
 
 HNSW applies filters such as the owner after it picks candidates, so a filtered query can return too few rows. `core.vector_search.nearest` handles this with iterative scans (pgvector 0.8 or later) and an exact scan as a fallback. Use it through `search_resumes(user, query)`, which only returns that user's resumes, and `search_skills(query)`.
 
+## Match results
+
+Each resume and job pair has one `matching_matchanalysis` row, updated on every run. `hard_skill_score`, `experience_score` and `soft_skill_score` hold points and add up to `overall_score`. **`-1` means "not assessed"**, so leave those rows out of averages. `learning_roadmap` holds only the gaps in priority order, with related skills already held.
+
 ## Migrations
 
 Django migrations own all application tables. The first `skills` migration also enables pgvector, so new and test databases work without manual setup. `database/schema.sql` only enables extensions when Docker creates a new volume.

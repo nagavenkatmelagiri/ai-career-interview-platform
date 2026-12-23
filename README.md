@@ -2,7 +2,7 @@
 
 A platform that analyzes resumes, compares them with job descriptions, identifies skill gaps and runs AI-assisted mock interviews. AI models run locally.
 
-**Status:** environment, resume parsing (PDF and DOCX), skill matching and semantic search are complete. Job analysis, match scoring, domain APIs and the frontend are not implemented yet.
+**Status:** environment, resume parsing (PDF and DOCX), skill matching, semantic search, job analysis and match scoring are complete. Domain APIs, interview practice and the frontend are not implemented yet.
 
 ## Stack
 
@@ -68,6 +68,7 @@ All are safe to repeat and accept `--dry-run`:
 | `load_skills` | Add or update skills from `apps/skills/data/skills.json`, then build missing embeddings |
 | `embed_skills` | Rebuild embeddings of skills whose name or aliases changed outside the list |
 | `analyze_resumes` | Find skills and build embeddings for parsed resumes that have none (`--all` for every one) |
+| `analyze_jobs` | Analyze job descriptions that are pending or failed |
 
 ## Tests
 
