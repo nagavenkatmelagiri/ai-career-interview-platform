@@ -1,32 +1,163 @@
-# REST API Specifications
+# REST API
 
-The platform uses a RESTful JSON API built with Django REST Framework (DRF).
+JSON API built with Django REST Framework. The full schema is at `/api/schema/` and can be tried in a browser at `/api/docs/`. That page loads Swagger UI from the internet.
 
-**Only the schema and Swagger UI exist today.** The endpoints below are the planned design.
+## Conventions
 
-## Global Conventions
-- **Base URL**: `/api/v1`
-- **Authentication**: Bearer Token (JWT generated via SimpleJWT). Header: `Authorization: Bearer <token>`
-- **Content-Type**: `application/json` (except for file uploads which use `multipart/form-data`)
-- **OpenAPI Schema**: Available at `/api/schema/` (Swagger UI at `/api/docs/`, via `drf-spectacular`).
+- **Base URL:** `/api/v1`
+- **Login:** every endpoint needs `Authorization: Bearer <access token>`, except register, token and refresh. The schema and docs pages are also public.
+- **Content type:** `application/json`; resume uploads use `multipart/form-data`.
+- **Background work:** uploads and jobs return at once. Poll the `status/` endpoint every second or two until `ready_to_match` is `true` or `status` is `FAILED`.
+- **Lists** are newest first: `{"count", "next", "previous", "results"}`, 20 per page. Use `?page=` and `?page_size=` (up to 100).
+- **Someone else's object** returns 404, the same as one that does not exist.
 
-## Planned endpoints
+### Errors
 
-### Authentication
-- `POST /api/v1/auth/register` - Create a new user account.
-- `POST /api/v1/auth/token` - Obtain JWT access and refresh tokens.
-- `POST /api/v1/auth/token/refresh` - Refresh the access token.
+```json
+{"detail": "Only PDF and DOCX resumes are supported.", "code": "unsupported_type"}
+```
+
+Use `code` in programs; `detail` is for people and its wording may change. Problems with a form's fields are listed by field instead: `{"email": ["Enter a valid email address."]}`.
+
+| Status | Meaning |
+|---|---|
+| 400 | Invalid input, or a file or job text that cannot be used |
+| 401 | Missing, expired or invalid token, or a wrong email or password |
+| 404 | Not found, deleted, or belongs to someone else |
+| 409 | The resume or job is still processing or has failed, so it cannot be matched |
+| 415 | Wrong content type |
+| 429 | Too many requests; see the `Retry-After` header |
+
+### Rate limits
+
+Set in `DEFAULT_THROTTLE_RATES` in `config/settings.py`. Only POST counts, so polling is not limited.
+
+| Requests | Limit |
+|---|---|
+| Register | 10 per hour per IP address |
+| Log in and refresh, each | 10 per minute per IP address |
+| Resume uploads | 20 per hour per user |
+| Job submissions | 30 per hour per user |
+
+Counters are kept in Redis. Behind a reverse proxy, set `NUM_PROXIES`; otherwise all visitors share the proxy's address and one limit.
+
+## Endpoints
+
+| Method and path | Purpose |
+|---|---|
+| `POST /auth/register` | Create an account |
+| `POST /auth/token` | Log in |
+| `POST /auth/token/refresh` | Get a new access token |
+| `GET /resumes/` | List resumes |
+| `POST /resumes/` | Upload a resume |
+| `GET /resumes/{id}/` | Parsed data and skills |
+| `GET /resumes/{id}/status/` | Processing progress |
+| `DELETE /resumes/{id}/` | Delete a resume |
+| `GET /jobs/` | List jobs |
+| `POST /jobs/` | Submit a job description |
+| `GET /jobs/{id}/` | Text and requirements |
+| `GET /jobs/{id}/status/` | Analysis progress |
+| `DELETE /jobs/{id}/` | Delete a job |
+| `POST /jobs/{id}/match/{resume_id}/` | Compare, or refresh an earlier comparison |
+| `GET /jobs/{id}/match/{resume_id}/` | Read the last comparison |
+
+### Accounts
+
+`POST /auth/register` returns 201:
+
+```json
+{"email": "priya@example.com", "password": "<password>", "first_name": "Priya", "last_name": "Sharma"}
+```
+```json
+{"id": "1f912af0-…", "email": "priya@example.com", "first_name": "Priya", "last_name": "Sharma"}
+```
+
+Names are optional and other fields are ignored. Emails are stored in lower case, and one address can register once whatever its capitals. The email is also the username, so it is limited to 150 characters. Ownership of the address is not verified.
+
+`POST /auth/token` takes `email` and `password`, and returns `access` (30 minutes) and `refresh` (one day). `POST /auth/token/refresh` takes `refresh` and returns a new `access`. There is no logout endpoint: a client logs out by discarding its tokens.
 
 ### Resumes
-- `POST /api/v1/resumes/` (Multipart) - Upload a new resume PDF.
-- `GET /api/v1/resumes/` - List user's uploaded resumes.
-- `GET /api/v1/resumes/{id}/` - Get detailed parsed data for a specific resume.
 
-### Job Descriptions & Matching
-- `POST /api/v1/jobs/` - Submit a job description URL or text.
-- `GET /api/v1/jobs/{id}/match/{resume_id}/` - Get skill gap analysis and fit score.
+`POST /resumes/` takes one `file`, a PDF or DOCX of up to 5 MB. The type is checked from the content, not the name. It returns 201:
 
-### Mock Interviews
-- `POST /api/v1/interviews/` - Initialize a new mock interview session based on a job & resume.
-- `GET /api/v1/interviews/{id}/` - Get interview session state and history.
-- `POST /api/v1/interviews/{id}/turn/` (Multipart/Audio) - Submit audio answer, receive transcription and next question.
+```json
+{
+  "id": "7f6fd0fb-…", "status": "PENDING", "error": null, "ready_to_match": false,
+  "file_name": "resume.pdf", "mime_type": "application/pdf", "file_size_bytes": 54283,
+  "created_at": "2026-12-23T08:10:23.028914Z"
+}
+```
+
+`GET /resumes/{id}/status/` returns the first four fields. `status` is `PENDING`, `PROCESSING`, `COMPLETED` or `FAILED`. `COMPLETED` means the text was read; `ready_to_match` turns true shortly after, once skills are found. After a failure, `error` holds a `code` and `message`.
+
+`GET /resumes/{id}/` adds `parsed_data` (contact, experience, education and more; `null` until complete) and `skills`:
+
+```json
+{"skill": "Docker", "category": "DEVOPS_TOOL", "source": "Deployed with Docker on AWS", "years_of_experience": null, "proficiency_level": null}
+```
+
+The uploaded file itself cannot be downloaded.
+
+### Jobs
+
+`POST /jobs/` takes pasted text of up to 20,000 characters. **Links are not opened.** `company` and `location` are optional.
+
+```json
+{"title": "Backend Developer", "text": "Requirements\n- Python\n- PostgreSQL or MySQL\n- 3+ years of experience", "company": "Northwind"}
+```
+
+It returns 201 with `id`, `status`, `error`, `ready_to_match`, `title`, `company`, `location` and `created_at`. `GET /jobs/{id}/` adds `text`, `minimum_years` (`null` if not stated) and `requirements`:
+
+```json
+{"name": "PostgreSQL or MySQL", "options": ["PostgreSQL", "MySQL"], "is_required": true, "assumed_required": false, "source": "PostgreSQL or MySQL"}
+```
+
+Any one of the `options` meets the requirement. `assumed_required` is true when the text does not say whether the skill is required.
+
+### Matching
+
+`POST /jobs/{id}/match/{resume_id}/` needs no body and returns the report. `GET` returns the saved report without recalculating it, so POST again after a change. Shortened example:
+
+```json
+{
+  "analysis_id": "1028a190-…", "resume_id": "7f6fd0fb-…", "job_id": "10e250d2-…",
+  "compared_at": "2026-12-23T08:11:02.361665Z",
+  "overall_score": 90.0,
+  "parts": {
+    "technical": {"points": 65.0, "maximum": 65.0, "explanation": "Matched 4 of 4 required and 2 of 2 preferred technical skills: 5 of 5 weighted."},
+    "experience": {"points": 25.0, "maximum": 25.0, "explanation": "The resume shows 5 years 7 months; the job asks for 3 years."},
+    "soft": {"points": 0.0, "maximum": 10.0, "explanation": "Matched 0 of 1 required soft skills: 0 of 1 weighted."}
+  },
+  "matched_skills": [{
+    "skill": "PostgreSQL or MySQL", "options": ["PostgreSQL", "MySQL"], "met_by": ["PostgreSQL"],
+    "category": "DATABASE", "is_required": true, "assumed_required": false,
+    "job_source": "PostgreSQL or MySQL", "resume_source": "Built REST APIs in Django and PostgreSQL", "years": null
+  }],
+  "related_skills": [],
+  "missing_skills": [{
+    "skill": "Communication", "options": ["Communication"], "category": "SOFT_SKILL", "is_required": true,
+    "assumed_required": false, "job_source": "Good communication skills", "years": null
+  }],
+  "priorities": [{"skill": "Communication", "is_required": true, "related_skills_held": []}],
+  "text_similarity": {"value": 0.733, "note": "Overall similarity of the two texts, from 0 to 1. It does not affect the score."},
+  "notes": []
+}
+```
+
+- **A `null` score means "not assessed"**, not zero. `notes` says why.
+- `related_skills` are gaps where the person has a similar skill. They earn no points.
+- Codes: `resume_processing`, `resume_failed`, `job_processing` and `job_failed` (409); `not_found` and `match_not_found` (404).
+
+[Match scoring](architecture.md#match-scoring) explains how points are calculated.
+
+### Deleting
+
+`DELETE` returns 204 and hides the item from lists, details, search and matching. **It does not erase anything:** the database row and the uploaded resume file stay on the server, and there is no restore endpoint. Permanent erasure of personal data must be decided before a public deployment.
+
+## Planned: mock interviews
+
+Not built yet:
+
+- `POST /interviews/`: start an interview from a job and resume
+- `GET /interviews/{id}/`: session state and history
+- `POST /interviews/{id}/turn/`: submit an answer

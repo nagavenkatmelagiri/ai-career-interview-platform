@@ -11,8 +11,9 @@ CATALOG_PATH = Path(__file__).parent / "data" / "skills.json"
 
 _REQUIRED_KEYS = {"name", "category", "aliases"}
 # "ambiguous" lists terms that are also ordinary words or single letters ("Go", "R").
-# It is guidance for text matching and is not stored in the database.
-_OPTIONAL_KEYS = {"ambiguous"}
+# "interchangeable" names a family of rivals: "React/Angular" in a job means either one.
+# Both guide text matching and are not stored in the database.
+_OPTIONAL_KEYS = {"ambiguous", "interchangeable"}
 _MAX_LENGTH = Skill._meta.get_field("name").max_length
 
 
@@ -74,6 +75,8 @@ def _check_shape(entry) -> str | None:
     for term in [entry["name"], *entry["aliases"], *entry.get("ambiguous", [])]:
         if not isinstance(term, str) or not term or term != term.strip() or len(term) > _MAX_LENGTH:
             return f"{term!r} must be trimmed text of 1 to {_MAX_LENGTH} characters."
+    if not isinstance(entry.get("interchangeable", ""), str):
+        return "interchangeable must be text."
     if entry["category"] not in SkillCategory.values:
         return f"unknown category {entry['category']!r}."
     return None

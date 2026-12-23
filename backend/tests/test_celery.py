@@ -122,12 +122,11 @@ def test_job_is_analyzed_by_a_real_worker_and_matched(tmp_path, monkeypatch):
         assert job_status(job) is JobStatus.COMPLETED, job.parsed_requirements
 
     report = match_resume_to_job(user, resume.pk, job.pk)
-    # Technical: 5 of 7 required and 1 of 3 preferred = 5.5 of 8.5, x 65 = 42.06.
+    # "PostgreSQL or MySQL" counts once.
+    # Technical: 5 of 6 required and 1 of 3 preferred = 5.5 of 7.5, x 65 = 47.67.
     # Experience: more than the 3 years asked for = 25. Communication is not in the resume = 0.
     assert {name: part["points"] for name, part in report["parts"].items()} == {
-        "technical": "42.06", "experience": "25.00", "soft": "0.00"}
-    assert report["overall_score"] == "67.06"
+        "technical": "47.67", "experience": "25.00", "soft": "0.00"}
+    assert report["overall_score"] == "72.67"
     assert {e["skill"] for e in report["matched_skills"]} == {
-        "REST APIs", "Django", "Python", "PostgreSQL", "Docker", "Redis"}
-    assert "PostgreSQL" in [
-        held["skill"] for e in report["related_skills"] if e["skill"] == "MySQL" for held in e["related_skills_held"]]
+        "REST APIs", "Django", "Python", "PostgreSQL or MySQL", "Docker", "Redis"}

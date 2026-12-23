@@ -31,7 +31,8 @@ _SKILL_LABEL = re.compile(
 _ITEM_DELIMITER = re.compile(r"[,;|•:()/]|\s-\s")
 _VERSION = re.compile(r"[\s.]*(?:v?\d{1,2}(?:\.\w+)*\+?)?[\s.]*")
 _LIST_CONNECTOR = re.compile(r"\s*(?:[,/|;&+(]|,\s*(?:and|or))\s*", re.IGNORECASE)
-_WORD_CONNECTOR = re.compile(r"\s+(?:and|or|with)\s+", re.IGNORECASE)
+_WORD_CONNECTOR = re.compile(r"\s+(?:and|or)\s+", re.IGNORECASE)
+_WITH = re.compile(r"\s+with\s+", re.IGNORECASE)  # "Go with Python" can be a verb at the start
 _USED_WITH = re.compile(r"\b(?:using|in|with|via|on)\s+$", re.IGNORECASE)
 # "Proficient in Excel", "knowledge of React". Capitals are still checked.
 _EXPERIENCE_WITH = re.compile(
@@ -57,6 +58,8 @@ class SkillTerms:
     name: str
     aliases: tuple[str, ...] = ()
     ambiguous: frozenset[str] = frozenset()  # Names or aliases that are also ordinary words
+    category: str = ""
+    family: str = ""  # Rivals such as React and Angular share a family
 
 
 @dataclass(frozen=True)
@@ -87,7 +90,9 @@ class SkillMatcher:
         self._vocab = spacy.blank("en").vocab
         self._matcher = PhraseMatcher(self._vocab, attr="LOWER")
         self._terms: dict[int, tuple[str, str, bool]] = {}
+        self.skills: dict[str, SkillTerms] = {}
         for skill in skills:
+            self.skills[skill.key] = skill
             for term in dict.fromkeys([skill.name, *skill.aliases]):
                 rule = f"{skill.key}\n{term}"
                 self._terms[self._vocab.strings.add(rule)] = (skill.key, term, term in skill.ambiguous or len(term) == 1)
@@ -231,7 +236,8 @@ def _is_listed_with(text: str, item: _Candidate, neighbour: _Candidate) -> bool:
     gap = text[first.end:second.start]
     return bool(
         _LIST_CONNECTOR.fullmatch(gap)
-        or (_WORD_CONNECTOR.fullmatch(gap) and not _starts_sentence(text, item))
+        or _WORD_CONNECTOR.fullmatch(gap)
+        or (_WITH.fullmatch(gap) and not _starts_sentence(text, item))
     )
 
 

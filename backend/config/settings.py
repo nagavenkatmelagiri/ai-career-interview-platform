@@ -1,4 +1,5 @@
 import os
+from datetime import timedelta
 from pathlib import Path
 import environ
 
@@ -106,7 +107,49 @@ REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'rest_framework_simplejwt.authentication.JWTAuthentication',
     ),
+    # Everything needs a login unless a view says otherwise.
+    'DEFAULT_PERMISSION_CLASSES': ('rest_framework.permissions.IsAuthenticated',),
+    'DEFAULT_RENDERER_CLASSES': ('rest_framework.renderers.JSONRenderer',),
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+    'DEFAULT_PAGINATION_CLASS': 'core.api.Pagination',
+    'EXCEPTION_HANDLER': 'core.api.exception_handler',
+    # Per user when logged in, otherwise per IP address.
+    'DEFAULT_THROTTLE_RATES': {
+        'register': '10/hour',
+        'login': '10/min',
+        'resume_upload': '20/hour',
+        'job_submit': '30/hour',
+    },
+    # Number of trusted proxies in front of Django. With 0, the X-Forwarded-For header is
+    # ignored, so a client cannot avoid the limits by inventing addresses.
+    'NUM_PROXIES': env.int('NUM_PROXIES', default=0),
+}
+
+SIMPLE_JWT = {
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=30),
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=1),
+}
+
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'AI Career & Interview Platform API',
+    'DESCRIPTION': 'Resume parsing, job analysis and match scoring.',
+    'VERSION': '1.0.0',
+    'SERVE_INCLUDE_SCHEMA': False,
+    'COMPONENT_SPLIT_REQUEST': True,  # Needed for file upload in Swagger UI.
+    'ENUM_NAME_OVERRIDES': {
+        'ResumeStatusEnum': 'apps.resumes.models.ParsingStatus',
+        'JobStatusEnum': ['PENDING', 'COMPLETED', 'FAILED'],
+    },
+    'SWAGGER_UI_SETTINGS': {'persistAuthorization': True},
+}
+
+# Shared by all processes, so rate limits hold with more than one server worker.
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.redis.RedisCache',
+        'LOCATION': env('REDIS_URL'),
+        'KEY_PREFIX': 'careerai',
+    }
 }
 
 # Celery Configuration

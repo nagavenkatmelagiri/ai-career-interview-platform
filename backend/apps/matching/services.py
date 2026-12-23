@@ -4,7 +4,8 @@ from decimal import Decimal
 from django.db import transaction
 
 from ai.matching.scoring import JobSkillInput, Score, score_match
-from apps.jobs.models import JobDescription, JobSkill
+from apps.jobs.models import JobDescription
+from apps.jobs.requirements import job_requirements
 from apps.jobs.services import JobStatus, job_status
 from apps.matching.models import MatchAnalysis
 from apps.resumes.models import ParsingStatus, Resume, ResumeSkill
@@ -42,57 +43,85 @@ def match_resume_to_job(user, resume_id, job_id) -> dict:
         job = JobDescription.objects.filter(pk=job_id, user=user, is_deleted=False).first()
         if resume is None or job is None:
             raise MatchError("not_found", "The resume or job was not found.")
+        if resume.status == ParsingStatus.FAILED:
+            raise MatchError("resume_failed", "The resume could not be read, so it cannot be matched.")
         if resume.status != ParsingStatus.COMPLETED or resume.embedding is None:
-            raise MatchError("resume_not_ready", "The resume has not been analyzed yet.")
-        if job_status(job) is not JobStatus.COMPLETED:
-            raise MatchError("job_not_ready", "The job description has not been analyzed yet.")
-        report = _compare(resume, job)
-        report["analysis_id"] = str(_save(user, resume, job, report).pk)
-    return report
+            raise MatchError("resume_processing", "The resume is still being analyzed. Please try again shortly.")
+        if job_status(job) is JobStatus.FAILED:
+            raise MatchError("job_failed", "The job description could not be analyzed, so it cannot be matched.")
+        if job_status(job) is JobStatus.PENDING:
+            raise MatchError("job_processing", "The job is still being analyzed. Please try again shortly.")
+        return _to_report(_save(user, resume, job, _compare(resume, job)))
+
+
+def get_match(user, resume_id, job_id) -> dict:
+    """Return the report saved by the last match_resume_to_job() run, without recalculating it."""
+    analysis = None
+    if user is not None and user.pk is not None:
+        analysis = MatchAnalysis.objects.filter(
+            user=user, resume_id=resume_id, job_description_id=job_id, is_deleted=False,
+            resume__is_deleted=False, job_description__is_deleted=False,
+        ).order_by("created_at").first()
+    # Rows saved before reports were stored have no details, so they must be matched again.
+    if analysis is None or "score_details" not in analysis.learning_roadmap:
+        raise MatchError("match_not_found", "This resume and job have not been compared yet.")
+    return _to_report(analysis)
+
+
+def _to_report(analysis: MatchAnalysis) -> dict:
+    return {
+        "analysis_id": str(analysis.pk),
+        "resume_id": str(analysis.resume_id),
+        "job_id": str(analysis.job_description_id),
+        "compared_at": analysis.updated_at,
+        **analysis.learning_roadmap["score_details"],
+        "matched_skills": analysis.matched_skills,
+        "related_skills": analysis.adjacent_skills,
+        "missing_skills": analysis.missing_skills,
+        "priorities": analysis.learning_roadmap["priorities"],
+    }
 
 
 def _compare(resume: Resume, job: JobDescription) -> dict:
-    wanted = list(
-        JobSkill.objects.filter(job_description=job, is_deleted=False, skill__is_deleted=False)
-        .select_related("skill"))
+    wanted = job_requirements(job)
     held = {
         row.skill_id: row
         for row in ResumeSkill.objects.filter(resume=resume, is_deleted=False, skill__is_deleted=False)
         .select_related("skill")
     }
-    # Required first, then the most important, then by name so the order is stable.
-    wanted.sort(key=lambda row: (not row.is_required, -row.importance_weight, row.skill.name.lower()))
-
     # Zero months means no dated work was found, which does not prove a lack of experience.
     months = (resume.parsed_json or {}).get("total_experience_months") or None
     score = score_match(
         [
             JobSkillInput(
-                str(row.skill_id), row.skill.category == SkillCategory.SOFT_SKILL, row.is_required,
-                row.importance_weight)
-            for row in wanted
+                tuple(str(row.skill_id) for row in item.rows), item.is_soft, item.is_required, item.importance)
+            for item in wanted
         ],
         {str(skill_id) for skill_id in held},
         job.min_years_experience,
         months,
     )
 
-    job_sources = {item["skill_id"]: item for item in job.parsed_requirements.get("skills", [])}
     matched, related, missing = [], [], []
-    for row in wanted:
-        source = job_sources.get(str(row.skill_id), {})
+    for item in wanted:
+        years = max(row.minimum_years for row in item.rows)
         entry = {
-            "skill": row.skill.name,
-            "category": row.skill.category,
-            "is_required": row.is_required,
-            "assumed_required": row.is_required and source.get("assumed", False),
-            "job_source": source.get("source"),
+            "skill": item.name,
+            "options": [row.skill.name for row in item.rows],
+            "category": item.rows[0].skill.category,
+            "is_required": item.is_required,
+            "assumed_required": item.is_required and item.assumed,
+            "job_source": item.source,
+            "years": f"{years.normalize():f} years asked for; not checked" if years else None,
         }
-        if row.minimum_years:
-            entry["years"] = f"{row.minimum_years.normalize():f} years asked for; not checked"
-        if row.skill_id in held:
-            matched.append({**entry, "resume_source": held[row.skill_id].source_context})
-        elif close := _related_skills(row.skill, [item.skill for item in held.values()]):
+        met_by = [held[row.skill_id] for row in item.rows if row.skill_id in held]
+        if met_by:
+            matched.append({
+                **entry,
+                "met_by": [row.skill.name for row in met_by],
+                "resume_source": met_by[0].source_context,
+            })
+        elif close := _related_skills([row.skill for row in item.rows], [row.skill for row in held.values()]):
             related.append({**entry, "related_skills_held": close})
         else:
             missing.append(entry)
@@ -110,22 +139,24 @@ def _compare(resume: Resume, job: JobDescription) -> dict:
             "value": _similarity(resume.embedding, job.embedding),
             "note": "Overall similarity of the two texts, from 0 to 1. It does not affect the score.",
         },
-        "notes": _notes(score, months, job, wanted),
+        "notes": _notes(score, months, job, any(row.minimum_years for item in wanted for row in item.rows)),
     }
 
 
-def _related_skills(target: Skill, held: list[Skill]) -> list[dict]:
+def _related_skills(targets: list[Skill], held: list[Skill]) -> list[dict]:
     """Skills the person has that are close in meaning to one they lack."""
-    # A one-letter name such as "C" or "R" gives the model almost nothing to compare.
-    if target.category == SkillCategory.SOFT_SKILL or len(target.name) == 1 or target.embedding is None:
-        return []
-    close = [
-        (_similarity(target.embedding, skill.embedding), skill.name)
-        for skill in held
-        if skill.category == target.category and len(skill.name) > 1 and skill.embedding is not None
-    ]
-    close = sorted((item for item in close if item[0] >= RELATED_MIN_SIMILARITY), reverse=True)
-    return [{"skill": name, "similarity": value} for value, name in close[:MAX_RELATED]]
+    best: dict[str, float] = {}
+    for target in targets:
+        # A one-letter name such as "C" or "R" gives the model almost nothing to compare.
+        if target.category == SkillCategory.SOFT_SKILL or len(target.name) == 1 or target.embedding is None:
+            continue
+        for skill in held:
+            if skill.category == target.category and len(skill.name) > 1 and skill.embedding is not None:
+                value = _similarity(target.embedding, skill.embedding)
+                if value >= RELATED_MIN_SIMILARITY:
+                    best[skill.name] = max(value, best.get(skill.name, value))
+    closest = sorted(best.items(), key=lambda item: (-item[1], item[0]))[:MAX_RELATED]
+    return [{"skill": name, "similarity": value} for name, value in closest]
 
 
 def _similarity(first, second) -> float | None:
@@ -135,7 +166,7 @@ def _similarity(first, second) -> float | None:
     return round(sum(float(a) * float(b) for a, b in zip(first, second, strict=True)), 3)
 
 
-def _notes(score: Score, months: int | None, job: JobDescription, wanted: list[JobSkill]) -> list[str]:
+def _notes(score: Score, months: int | None, job: JobDescription, has_skill_years: bool) -> list[str]:
     notes = []
     if score.overall is None:
         notes.append("No score: no technical skills were recognised in the job, so a number would mislead.")
@@ -144,7 +175,7 @@ def _notes(score: Score, months: int | None, job: JobDescription, wanted: list[J
             "The resume's total experience could not be read. This is not treated as zero experience."
             + (" The score covers the other parts only." if job.min_years_experience and score.overall is not None
                else ""))
-    if any(row.minimum_years for row in wanted):
+    if has_skill_years:
         notes.append("Years for single skills are not checked, because only total experience is known.")
     return notes
 
@@ -175,7 +206,11 @@ def _save(user, resume: Resume, job: JobDescription, report: dict) -> MatchAnaly
                     "related_skills_held": [item["skill"] for item in gap.get("related_skills_held", [])],
                 }
                 for gap in gaps
-            ]
+            ],
+            # There is no column for these. Keeping them makes the saved report complete.
+            "score_details": {
+                key: report[key] for key in ("overall_score", "parts", "text_similarity", "notes")
+            },
         },
     }
     analysis = (

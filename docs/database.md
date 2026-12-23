@@ -23,7 +23,7 @@ Every domain table has a UUID primary key plus `created_at`, `updated_at`, `is_d
 - No name or alias may belong to two skills, ignoring case. This includes skills already in the database.
 - Skills that are not in the file are never changed or deleted, except that a missing embedding is filled in.
 - Renaming a skill in the file creates a new skill and leaves the old one.
-- `ambiguous` marks names that are also ordinary words, such as "Go". It guides text matching and is not stored in the database.
+- `ambiguous` marks names that are also ordinary words, such as "Go". `interchangeable` names a family of rivals, such as React and Angular, so that a slash between them means "or". Both guide text matching and are not stored in the database.
 
 A skill's embedding is built from its name and aliases. `load_skills` rebuilds it when the aliases change; run `embed_skills` after editing skills any other way.
 
@@ -44,7 +44,7 @@ HNSW applies filters such as the owner after it picks candidates, so a filtered 
 
 ## Match results
 
-Each resume and job pair has one `matching_matchanalysis` row, updated on every run. `hard_skill_score`, `experience_score` and `soft_skill_score` hold points and add up to `overall_score`. **`-1` means "not assessed"**, so leave those rows out of averages. `learning_roadmap` holds only the gaps in priority order, with related skills already held.
+Each resume and job pair has one `matching_matchanalysis` row, updated on every run. `hard_skill_score`, `experience_score` and `soft_skill_score` hold points and add up to `overall_score`. **`-1` means "not assessed"**, so leave those rows out of averages; the API shows it as `null`. `learning_roadmap` holds the gaps in priority order (`priorities`) and the rest of the report (`score_details`), which has no columns of its own.
 
 ## Migrations
 

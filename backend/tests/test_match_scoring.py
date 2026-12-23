@@ -7,11 +7,11 @@ from ai.matching.scoring import WEIGHTS, JobSkillInput, score_match
 
 
 def technical(key, required=True, **extra):
-    return JobSkillInput(key, is_soft=False, is_required=required, **extra)
+    return JobSkillInput((key,), is_soft=False, is_required=required, **extra)
 
 
 def soft(key, required=True):
-    return JobSkillInput(key, is_soft=True, is_required=required)
+    return JobSkillInput((key,), is_soft=True, is_required=required)
 
 
 def points(score):
@@ -72,6 +72,14 @@ def test_no_score_without_technical_skills(jobs):
     score = score_match(jobs, {"a"}, Decimal(1), 120)
     assert score.overall is None
     assert set(points(score).values()) == {None}
+
+
+def test_alternatives_count_once_and_any_option_is_enough():
+    jobs = [technical("a"), JobSkillInput(("b", "c", "d"), is_soft=False, is_required=True)]
+    for held, expected in (({"a"}, 50), ({"a", "c"}, 100), ({"a", "b", "c", "d"}, 100), ({"d"}, 50)):
+        score = score_match(jobs, held, Decimal(0), None)
+        assert score.overall == expected
+    assert score.parts["technical"].explanation == "Matched 1 of 2 required technical skills: 1 of 2 weighted."
 
 
 def test_importance_changes_the_weight():

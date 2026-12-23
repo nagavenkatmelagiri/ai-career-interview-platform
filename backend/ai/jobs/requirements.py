@@ -37,9 +37,18 @@ class RequiredSkill:
     minimum_years: Decimal | None
 
 
+@dataclass(frozen=True)
+class Alternatives:
+    """One requirement that any of these skills meets: "PostgreSQL or MySQL"."""
+    keys: tuple[str, ...]
+    source: str
+    need: Need
+
+
 @dataclass
 class JobRequirements:
     skills: list[RequiredSkill] = field(default_factory=list)
+    alternatives: list[Alternatives] = field(default_factory=list)
     minimum_years: Decimal | None = None
     minimum_years_source: str | None = None
     relevant_text: str = ""  # The job without company boilerplate
@@ -74,6 +83,14 @@ _LEGAL_NOTICE = re.compile(
     r"\bequal[- ](?:employment[- ])?opportunity\b|\bwithout regard to\b|\bprivacy policy\b", re.IGNORECASE)
 
 
+# "one of the following", but not "one of the largest" or "one of our teams".
+_ONE_OF = re.compile(
+    r"\b(?:one(?:\s+or\s+more)?|any(?:\s+one)?)\s+of\b(?!\s+(?:the(?!\s+following)|our|your|an?)\b)",
+    re.IGNORECASE,
+)
+_ONE_OF_LEAD_IN = re.compile(r"[\w\s-]{0,50}[:(]?\s{0,5}")  # "these languages: "
+
+
 def _heading_kind(text: str):
     if len(text) > 60:
         return None
@@ -81,8 +98,8 @@ def _heading_kind(text: str):
     return _KIND_BY_HEADING.get(" ".join(key.split()))
 
 
-def _relevant_lines(text: str) -> Iterator[tuple[str, object, bool]]:
-    """Yield (line, section kind, is a heading), leaving out company boilerplate."""
+def _relevant_lines(text: str) -> Iterator[tuple[str, object, bool, bool]]:
+    """Yield (line, section kind, is a heading, is a bullet), leaving out company boilerplate."""
     lines = text.split("\n")
     kind = Need.ASSUMED
     for index, raw in enumerate(lines):
@@ -93,7 +110,7 @@ def _relevant_lines(text: str) -> Iterator[tuple[str, object, bool]]:
         if heading is not None:
             kind = heading
             if kind != _IGNORED:
-                yield line, kind, True
+                yield line, kind, True, False
             continue
         if _is_unknown_heading(lines, index, after_ignored=kind == _IGNORED):
             kind = Need.ASSUMED
@@ -101,13 +118,13 @@ def _relevant_lines(text: str) -> Iterator[tuple[str, object, bool]]:
         label_kind = _heading_kind(label) if colon and rest.strip() else None
         line_kind = label_kind or kind  # "Nice to have: Docker" covers its own line only.
         if line_kind != _IGNORED and not _LEGAL_NOTICE.search(line):
-            yield line, line_kind, False
+            yield line, line_kind, False, raw.startswith(BULLET)
 
 
 def _is_unknown_heading(lines: list[str], index: int, after_ignored: bool) -> bool:
     """A heading that is not in the list still ends the section before it."""
     line = lines[index]
-    if line.startswith(BULLET) or len(line) > 60 or line.endswith((".", ",", ";")):
+    if line.startswith(BULLET) or len(line) > 60 or line.endswith((".", ",", ";")) or _ONE_OF.search(line):
         return False
     following = next((other for other in lines[index + 1:index + 3] if other), "")
     starts_block = index > 0 and not lines[index - 1]
@@ -205,6 +222,100 @@ def _described(sentence: str, before: list[SkillMatch], start: int, end: int, ne
     return [mention for mention in before if mention.start > last_comma]
 
 
+# --- Alternatives --------------------------------------------------------------
+
+_OR = re.compile(r"\s*[,(]?\s*(?:and\s*/\s*)?\bor\s+", re.IGNORECASE)
+_COMMA = re.compile(r"\s*,\s*")
+_SLASH = re.compile(r"\s*/\s*")
+_AND = re.compile(r"\s*,?\s*(?:\band\b|&)\s*", re.IGNORECASE)
+
+
+def _alternatives(sentence: str, mentions: list[SkillMatch], matcher: SkillMatcher) -> list[list[SkillMatch]]:
+    """Group skills that the sentence offers as a choice.
+
+    "A or B" and "one of A, B and C" are clear. A slash is not: "React/Angular" is a choice
+    but "HTML/CSS" is a list, so it only counts between skills of the same family.
+    """
+    if len(mentions) < 2:
+        return []
+    skills = [matcher.skills[mention.key] for mention in mentions]
+    gaps = [sentence[a.end:b.start] for a, b in zip(mentions, mentions[1:])]
+    joined = [
+        bool(_OR.fullmatch(gap) or (_SLASH.fullmatch(gap) and a.family and a.family == b.family))
+        for gap, a, b in zip(gaps, skills, skills[1:])
+    ]
+    for index in range(len(gaps) - 2, -1, -1):
+        # "MySQL, MariaDB or SQLite" is one choice, but Python stays out of "Python, MySQL or SQLite".
+        if joined[index + 1] and _COMMA.fullmatch(gaps[index]) and _same_category(skills[index:index + 2]):
+            joined[index] = True
+
+    for opening in _ONE_OF.finditer(sentence):
+        first = next((i for i, m in enumerate(mentions) if m.start >= opening.end()), None)
+        if first is None or not _ONE_OF_LEAD_IN.fullmatch(sentence, opening.end(), mentions[first].start):
+            continue
+        seen_or = False
+        for index in range(first, len(gaps)):
+            is_or = _OR.fullmatch(gaps[index]) is not None
+            is_and = _AND.fullmatch(gaps[index]) is not None
+            listed = is_or or _COMMA.fullmatch(gaps[index]) or _SLASH.fullmatch(gaps[index])
+            # "one of Python or Java, and SQL": the choice ended before "and".
+            if seen_or or not (listed or (is_and and _same_category(skills[index:index + 2]))):
+                break
+            joined[index] = True
+            seen_or = is_or or is_and
+
+    groups, current = [], [mentions[0]]
+    for is_joined, mention in zip([*joined, False], [*mentions[1:], None]):
+        if is_joined:
+            current.append(mention)
+        else:
+            groups.append(current)
+            current = [mention]
+    return [group for group in groups if len({mention.key for mention in group}) > 1]
+
+
+def _same_category(skills) -> bool:
+    return len({skill.category for skill in skills}) == 1
+
+
+def _opens_choice(line: str) -> bool:
+    """"Experience with one of the following:", with the options on the next lines."""
+    return line.endswith(":") and any(
+        _ONE_OF_LEAD_IN.fullmatch(line, match.end()) for match in _ONE_OF.finditer(line))
+
+
+def _is_bare_item(line: str, mentions: list[SkillMatch]) -> bool:
+    for mention in mentions:
+        line = line.replace(mention.text, "")
+    return bool(mentions) and not re.sub(r"\bor\b|[\s,/;.()]", "", line)
+
+
+def _apply_alternatives(
+    groups: list[tuple[list[str], Need, str]], best: dict[str, RequiredSkill], alone: dict[str, Need]
+) -> list[Alternatives]:
+    """Keep real choices, and give every option the need of its group."""
+    kept: dict[frozenset, Alternatives] = {}
+    settled, optional = set(), set()
+    for keys, need, source in groups:
+        keys = tuple(key for key in dict.fromkeys(keys) if best[key].need is not Need.NOT_NEEDED)
+        if any(alone.get(key) is Need.REQUIRED for key in keys):
+            # "PostgreSQL is required" elsewhere settles "PostgreSQL or MySQL".
+            settled.update(keys)
+        elif len(keys) > 1:
+            known = kept.get(frozenset(keys))
+            if known is None or _STRENGTH[need] > _STRENGTH[known.need]:
+                kept[frozenset(keys)] = Alternatives(keys, source, need)
+            optional.update(keys)
+    for key in settled - optional - set(alone):
+        del best[key]
+    # A skill in two choices takes the clearer need, so the strongest group is applied last.
+    for group in sorted(kept.values(), key=lambda group: _STRENGTH[group.need]):
+        for key in group.keys:
+            old = best[key]
+            best[key] = RequiredSkill(key, old.text, old.source, group.need, None)
+    return list(kept.values())
+
+
 # --- Years ---------------------------------------------------------------------
 
 _WORD_NUMBERS = {word: number for number, word in enumerate(
@@ -266,15 +377,39 @@ def read_requirements(text: str, matcher: SkillMatcher) -> JobRequirements:
     general: list[tuple[Decimal, str]] = []
     from_skills: list[tuple[Decimal, str]] = []
     kept = []
-    for line, kind, is_heading in _relevant_lines(text):
+    groups: list[tuple[list[str], Need, str]] = []
+    alone: dict[str, Need] = {}  # The clearest mention of a skill outside any choice
+    choice: tuple[list[str], Need, str] | None = None  # Open while its options are being listed
+    for line, kind, is_heading, is_bullet in _relevant_lines(text):
         kept.append(line)
         if is_heading:
+            choice = None
             continue
+        if _opens_choice(line):
+            choice = ([], kind, line[:MAX_SOURCE_CHARS])
+            groups.append(choice)
+        elif choice:
+            options = matcher.find({SKILLS_SECTION: line})
+            known = [matcher.skills[key] for key in [*choice[0][:1], *(m.key for m in options)]]
+            if not (is_bullet and _is_bare_item(line, options) and _same_category(known)):
+                choice = None
         for sentence in _SENTENCE_END.split(line):
             # Bullets and labelled lines in a job are lists of skills, as in a resume.
             mentions = matcher.find({SKILLS_SECTION: sentence})
             source = sentence.strip()[:MAX_SOURCE_CHARS]
             needs = _needs(sentence, mentions, kind)
+            in_choice = set()
+            if choice and mentions:
+                choice[0].extend(mention.key for mention in mentions)
+                in_choice.update(mentions)
+            else:
+                for group in _alternatives(sentence, mentions, matcher):
+                    strongest = max((needs[m] for m in group), key=_STRENGTH.get)
+                    groups.append(([m.key for m in group], strongest, source))
+                    in_choice.update(group)
+            for mention, need in needs.items():
+                if mention not in in_choice and _STRENGTH[need] >= _STRENGTH[alone.get(mention.key, Need.ASSUMED)]:
+                    alone[mention.key] = need
             for mention, need in needs.items():
                 current = best.get(mention.key)
                 if current is None or _STRENGTH[need] > _STRENGTH[current.need]:
@@ -289,6 +424,7 @@ def read_requirements(text: str, matcher: SkillMatcher) -> JobRequirements:
                 if not optional and (wanted or not years.skills):
                     (from_skills if years.skills else general).append((years.value, source))
 
+    result.alternatives = _apply_alternatives(groups, best, alone)
     result.skills = [
         RequiredSkill(s.key, s.text, s.source, s.need, skill_years.get(s.key))
         for s in best.values() if s.need is not Need.NOT_NEEDED
