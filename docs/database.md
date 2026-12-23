@@ -1,67 +1,34 @@
-# Database Schema & Models
+# Database
 
-The primary datastore is PostgreSQL 16. We use the `pgvector` extension to handle similarity searches directly in the database.
+PostgreSQL 16 with pgvector, accessed through the Django ORM. The models in `backend/apps/*/models.py` are the source of truth for fields.
 
-Database interaction is managed via the **Django ORM** using the `pgvector.django` package. This eliminates the need for raw SQL queries when performing nearest-neighbor searches.
+| Table | Purpose |
+|---|---|
+| `accounts_user` | Custom user with role and target title |
+| `skills_skill` | Canonical skills with aliases, category, optional parent and embedding |
+| `resumes_resume` | Uploaded file details, parsing status, extracted data and embedding |
+| `resumes_resumeskill` | Skills found in a resume |
+| `jobs_jobdescription` | Job text, parsed requirements and embedding |
+| `jobs_jobskill` | Required and preferred skills for a job |
+| `matching_matchanalysis` | Scores and skill gaps for a resume and job |
+| `interviews_interviewsession` | Mock interview and overall scores |
+| `interviews_interviewturn` | One question, answer and its evaluation |
 
-## Core Django Models (Conceptual)
+Every domain table has a UUID primary key plus `created_at`, `updated_at`, `is_deleted` and `deleted_at`. Default queries **do not** filter out soft-deleted rows.
 
-### `users_user`
-Managed by Django's custom `AbstractUser`.
-- `id` (UUID, Primary Key)
-- `email` (String, Unique)
-- `password` (Hashed String)
-- `created_at` (DateTime)
+## Vector search
 
-### `resumes_resume`
-- `id` (UUID, Primary Key)
-- `user_id` (ForeignKey -> users_user)
-- `file_url` (String, S3 Path)
-- `parsed_data` (JSONB)
-- `embedding` (VectorField(dimensions=384)) *// Handled via pgvector.django*
-- `created_at` (DateTime)
-
-### `jobs_jobdescription`
-- `id` (UUID, Primary Key)
-- `user_id` (ForeignKey -> users_user)
-- `title` (String)
-- `raw_text` (Text)
-- `embedding` (VectorField(dimensions=384))
-- `created_at` (DateTime)
-
-### `interviews_interviewsession`
-- `id` (UUID, Primary Key)
-- `user_id` (ForeignKey -> users_user)
-- `resume_id` (ForeignKey -> resumes_resume)
-- `job_id` (ForeignKey -> jobs_jobdescription)
-- `status` (Enum: IN_PROGRESS, COMPLETED)
-- `score` (Integer, Nullable)
-- `created_at` (DateTime)
-
-### `interviews_interviewturn`
-- `id` (UUID, Primary Key)
-- `session_id` (ForeignKey -> interviews_interviewsession)
-- `turn_number` (Integer)
-- `ai_question` (Text)
-- `user_answer_transcript` (Text)
-- `user_audio_url` (String, Nullable)
-- `ai_feedback` (Text)
-- `created_at` (DateTime)
-
-## Vector Search Implementation
-
-Using `pgvector.django`, a similarity search for matching a job description embedding against resumes will look like this in the Django application code:
+Skills, resumes and job descriptions each have a 384-dimension embedding with an HNSW index built for cosine distance. Use `CosineDistance`; other distance functions cannot use the index.
 
 ```python
-from pgvector.django import L2Distance
-from .models import Resume
+from pgvector.django import CosineDistance
 
-# Find the top 5 resumes closest to a given job_embedding
-matches = Resume.objects.order_by(L2Distance('embedding', job_embedding))[:5]
+matches = (
+    Resume.objects.filter(embedding__isnull=False)
+    .order_by(CosineDistance("embedding", job.embedding))[:5]
+)
 ```
 
 ## Migrations
 
-All schema changes, including application tables and ENUMs (now implemented using Django TextChoices), are managed entirely by Django's built-in migration system (`python manage.py makemigrations` and `python manage.py migrate`).
-
-We include an initial raw SQL script (`database/schema.sql`) in the Docker configuration purely to initialize database-level extensions (like `vector`, `uuid-ossp`). It no longer contains application table creations.
+Django migrations own all application tables. The first `skills` migration also enables pgvector, so new and test databases work without manual setup. `database/schema.sql` only enables extensions when Docker creates a new volume.

@@ -7,12 +7,15 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 env = environ.Env(
     DEBUG=(bool, True),
     DATABASE_URL=(str, f"sqlite:///{BASE_DIR / 'db.sqlite3'}"),
-    REDIS_URL=(str, "redis://127.0.0.1:6379/0")
+    REDIS_URL=(str, "redis://127.0.0.1:6379/0"),
+    OLLAMA_BASE_URL=(str, "http://127.0.0.1:11434"),
+    OLLAMA_MODEL=(str, "qwen3:8b"),
 )
 # Take environment variables from .env file if it exists
 environ.Env.read_env(os.path.join(BASE_DIR, '.env'))
 
-SECRET_KEY = env('SECRET_KEY', default='django-insecure-mvp-key')
+# Required: startup fails if it is missing. See .env.example.
+SECRET_KEY = env('SECRET_KEY')
 DEBUG = env('DEBUG')
 ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=['*'])
 
@@ -90,6 +93,11 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = 'static/'
+
+# Uploaded resumes are private: MEDIA_ROOT must never be served directly.
+MEDIA_URL = 'media/'
+MEDIA_ROOT = env('MEDIA_ROOT', default=str(BASE_DIR / 'media'))
+
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 CORS_ALLOW_ALL_ORIGINS = True # MVP configuration
@@ -107,3 +115,13 @@ CELERY_RESULT_BACKEND = env('REDIS_URL')
 CELERY_ACCEPT_CONTENT = ['json']
 CELERY_TASK_SERIALIZER = 'json'
 CELERY_RESULT_SERIALIZER = 'json'
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+CELERY_TASK_TRACK_STARTED = True
+# Enforced only by the prefork pool (Linux). The solo and threads pools used on
+# Windows ignore these, so tasks must also set their own I/O timeouts.
+CELERY_TASK_SOFT_TIME_LIMIT = 240
+CELERY_TASK_TIME_LIMIT = 300
+
+# Ollama (local LLM)
+OLLAMA_BASE_URL = env('OLLAMA_BASE_URL')
+OLLAMA_MODEL = env('OLLAMA_MODEL')

@@ -1,0 +1,10 @@
+# AI pipeline (backend/ai/). On Windows, PyPI's torch wheel is the CPU build:
+# MiniLM is fast enough on CPU and GPU memory stays free for Ollama.
+torch==2.16.0
+transformers==5.27.1
+sentence-transformers==6.3.0
+spacy==3.8.21
+
+# Resume parsing
+pypdf==7.4.2
+python-docx==1.2.0
