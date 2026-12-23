@@ -1,0 +1,109 @@
+import { expect, test, type Page } from "@playwright/test";
+import { addJob, compare, logIn, newAccount, openPage, readJob, register, uploadResume } from "./helpers";
+
+const PAGES = ["Dashboard", "Resumes", "Jobs", "Match history", "Skill gaps", "Profile"];
+
+/** Collect problems that a person would not notice on the screen. */
+function watchConsole(page: Page): string[] {
+  const problems: string[] = [];
+  page.on("pageerror", (error) => problems.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") problems.push(message.text());
+  });
+  return problems;
+}
+
+const isTooWide = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+
+test("from registration to a match report, and nobody else can see it", async ({ page, browser }) => {
+  const problems = watchConsole(page);
+  const asha = newAccount("asha");
+  await register(page, asha, "Asha");
+  await uploadResume(page);
+
+  const text = readJob("backend_developer");
+  await addJob(page, "Backend Developer", "Northwind", text);
+  expect(await page.getByText(text.trim().split("\n")[0]).last().innerText()).toContain("\n"); // Line breaks are kept.
+
+  await compare(page);
+  await expect(page.getByText("72.67").first()).toBeVisible();
+  await expect(page.getByText(/^In your resume: “/).first()).toBeVisible();
+  const reportUrl = page.url();
+
+  // A reload uses the refresh token, which is the only one stored.
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Match report" })).toBeVisible();
+  const stored = await page.evaluate(() => [Object.keys(localStorage), Object.keys(sessionStorage)]);
+  expect(stored).toEqual([[], ["refresh_token"]]);
+
+  await openPage(page, "Skill gaps");
+  await expect(page.getByText(/^Based on 1 job/)).toBeVisible();
+  await openPage(page, "Match history");
+  await expect(page.getByRole("link", { name: "Backend Developer, Northwind" })).toBeVisible();
+
+  // Phone size: nothing may be wider than the screen.
+  await page.setViewportSize({ width: 375, height: 812 });
+  for (const name of PAGES) {
+    await page.getByRole("button", { name: "Menu" }).click();
+    await openPage(page, name);
+    await expect(page.locator("main [role=status]", { hasText: "Loading" })).toHaveCount(0);
+    expect(await isTooWide(page), `${name} is too wide for a phone`).toBe(false);
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole("button", { name: "Log out" }).click();
+  await expect(page.getByRole("heading", { name: "Log in" })).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
+  expect(problems).toEqual([]);
+
+  // The second person uses the same tab, so leftovers would show.
+  const ben = newAccount("ben");
+  await register(page, ben, "Ben");
+  await expect(page.getByText("No matches yet")).toBeVisible();
+  await expect(page.getByText("No resumes yet")).toBeVisible();
+  await expect(page.getByText("No jobs yet")).toBeVisible();
+  await page.goto(reportUrl);
+  await expect(page.getByRole("alert")).toContainText(/not|no /i);
+  await expect(page.getByText("72.67")).toHaveCount(0);
+
+  // Asha can still read the report, from another browser.
+  const other = await (await browser.newContext()).newPage();
+  await other.goto(reportUrl);
+  await logIn(other, asha);
+  await expect(other.getByText("72.67")).toBeVisible();
+});
+
+test("a password change ends other sessions, and deleting hides an item", async ({ page, browser }) => {
+  const account = newAccount("chitra");
+  await register(page, account, "Chitra");
+  await addJob(page, "Pastry Chef", "Example Bakery", readJob("pastry_chef"));
+
+  const other = await (await browser.newContext()).newPage();
+  await other.goto("/login");
+  await logIn(other, account);
+
+  await openPage(page, "Profile");
+  const newPassword = `${account.password}-new`;
+  await page.getByLabel("Current password").fill(account.password);
+  await page.getByLabel("New password", { exact: true }).fill(newPassword);
+  await page.getByLabel("Repeat the new password").fill(newPassword);
+  await page.getByRole("button", { name: "Change password" }).click();
+  await expect(page.getByText(/Your password is changed/)).toBeVisible();
+
+  await openPage(other, "Profile");
+  await openPage(other, "Resumes");
+  await expect(other.getByText("Your session has ended. Please log in again.")).toBeVisible();
+
+  await openPage(page, "Jobs");
+  await page.getByRole("link", { name: "Pastry Chef" }).click();
+  await page.getByRole("button", { name: "Delete", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog")).toContainText("not erased");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("dialog")).toHaveCount(0); // Removed, not only closed.
+  await expect(page.getByRole("button", { name: "Delete", exact: true })).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Delete job" }).click();
+  await expect(page.getByText("No jobs yet")).toBeVisible();
+});

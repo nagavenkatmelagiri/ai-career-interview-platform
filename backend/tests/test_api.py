@@ -100,7 +100,7 @@ def test_everything_except_auth_needs_a_login():
         for method in ("get", "post", "delete", "options"):
             assert getattr(APIClient(), method)(path).status_code == 401, (method, path)
         checked += 1
-    assert checked == 7
+    assert checked == 8
 
 
 def test_another_users_objects_do_not_exist(users, api, other_api):
@@ -393,6 +393,37 @@ def test_unfinished_items_cannot_be_matched(api, users, resume, job, code):
     assert (response.status_code, response.json()["code"]) == (409, code)
 
 
+def test_match_list_has_scores_and_gaps(api, other_api, pair, django_assert_num_queries):
+    resume, job = pair
+    api.post(match_url(*pair))
+    unscored = make_job(resume.user, title="Baker", company="Kite Bakery")
+    api.post(match_url(resume, unscored))
+    # One query to count and one for the page, however many matches there are.
+    with django_assert_num_queries(2):
+        body = api.get("/api/v1/matches/").json()
+    assert body["count"] == 2
+    baker, developer = body["results"]
+    assert (baker["job_title"], baker["company"], baker["overall_score"], baker["gaps"]) == (
+        "Baker", "Kite Bakery", None, [])
+    assert developer["resume_id"] == str(resume.pk) and developer["job_id"] == str(job.pk)
+    assert (developer["resume_name"], developer["overall_score"]) == ("cv.pdf", 50.0)
+    assert developer["parts"]["technical"]["points"] == 50.0 and developer["parts"]["soft"]["points"] is None
+    assert developer["gaps"] == [{
+        "skill": "Django", "options": ["Django"], "category": "FRAMEWORK", "is_required": True,
+        "related_skills_held": []}]
+    assert other_api.get("/api/v1/matches/").json()["count"] == 0
+
+
+def test_a_repeated_match_moves_to_the_top_of_the_list(api, pair):
+    api.post(match_url(*pair))
+    second = make_job(pair[0].user, title="Second")
+    api.post(match_url(pair[0], second))
+    api.post(match_url(*pair))
+    titles = [row["job_title"] for row in api.get("/api/v1/matches/").json()["results"]]
+    assert titles == ["Developer", "Second"]
+    assert len(api.get("/api/v1/matches/?page_size=1").json()["results"]) == 1
+
+
 # --- Deleting -----------------------------------------------------------------
 
 
@@ -408,6 +439,7 @@ def test_deleted_items_disappear_everywhere(api, pair, index, path):
     assert api.delete(f"/api/v1/{path}/{item.pk}/").status_code == 404
     assert api.post(url).status_code == 404
     assert api.get(url).status_code == 404
+    assert api.get("/api/v1/matches/").json()["count"] == 0
     item.refresh_from_db()
     assert item.is_deleted and item.deleted_at
 

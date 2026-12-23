@@ -1,13 +1,25 @@
-from drf_spectacular.utils import extend_schema
-from rest_framework import status
+from drf_spectacular.utils import extend_schema, extend_schema_view
+from rest_framework import generics, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.matching.serializers import MatchReportSerializer
-from apps.matching.services import MatchError, get_match, match_resume_to_job
+from apps.matching.serializers import MatchListSerializer, MatchReportSerializer
+from apps.matching.models import MatchAnalysis
+from apps.matching.services import MatchError, get_match, list_matches, match_resume_to_job
 from core.api import ApiError, ErrorSerializer
 
 _NOT_FOUND = {"not_found", "match_not_found"}
+
+
+@extend_schema(tags=["matching"])
+@extend_schema_view(get=extend_schema(summary="List your comparisons"))
+class MatchListView(generics.ListAPIView):
+    serializer_class = MatchListSerializer
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return MatchAnalysis.objects.none()
+        return list_matches(self.request.user)
 
 
 @extend_schema(tags=["matching"])

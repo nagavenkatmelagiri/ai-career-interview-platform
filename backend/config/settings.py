@@ -117,6 +117,7 @@ REST_FRAMEWORK = {
     'DEFAULT_THROTTLE_RATES': {
         'register': '10/hour',
         'login': '10/min',
+        'password_change': '10/hour',
         'resume_upload': '20/hour',
         'job_submit': '30/hour',
     },
@@ -128,6 +129,8 @@ REST_FRAMEWORK = {
 SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(minutes=30),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=1),
+    # Changing the password ends every earlier session.
+    'CHECK_REVOKE_TOKEN': True,
 }
 
 SPECTACULAR_SETTINGS = {
