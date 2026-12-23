@@ -94,10 +94,10 @@ def test_full_report(user, make):
     assert str(saved.pk) == report["analysis_id"]
     assert saved.overall_score == Decimal("54.75")
     assert saved.hard_skill_score + saved.experience_score + saved.soft_skill_score == saved.overall_score
-    assert saved.learning_roadmap == {"priorities": [
+    assert saved.learning_roadmap["priorities"] == [
         {"skill": "Django", "is_required": True, "related_skills_held": ["Flask"]},
         {"skill": "React", "is_required": False, "related_skills_held": []},
-    ]}
+    ]
 
 
 def test_related_skills_earn_nothing(user, make):
@@ -105,6 +105,50 @@ def test_related_skills_earn_nothing(user, make):
     without = match_resume_to_job(user, *(x.pk for x in make(held=["Python"], required=["Python", "Django"])))
     assert names(with_related["related_skills"]) == names(without["missing_skills"]) == ["Django"]
     assert with_related["overall_score"] == without["overall_score"] == "50.00"
+
+
+def with_choice(job, skills, *names, is_required=True):
+    job.parsed_requirements["alternatives"] = [{
+        "skill_ids": [str(skills[name].pk) for name in names], "source": " or ".join(names),
+        "is_required": is_required, "assumed": False}]
+    job.save()
+
+
+def test_a_choice_counts_once_and_says_what_met_it(user, make, skills):
+    resume, job = make(held=["Python"], required=["Python", "C", "Django"])
+    with_choice(job, skills, "C", "Python")
+    report = match_resume_to_job(user, resume.pk, job.pk)
+    assert report["overall_score"] == "50.00"
+    [choice] = report["matched_skills"]
+    assert (choice["skill"], choice["options"], choice["met_by"]) == ("C or Python", ["C", "Python"], ["Python"])
+    assert (choice["job_source"], choice["resume_source"]) == ("C or Python", "Used Python")
+
+
+def test_an_unmet_choice_is_one_gap(user, make, skills):
+    resume, job = make(held=["Python", "Flask"], required=["Python", "Django", "React"])
+    with_choice(job, skills, "Django", "React")
+    report = match_resume_to_job(user, resume.pk, job.pk)
+    assert report["overall_score"] == "50.00"
+    assert names(report["related_skills"]) == ["Django or React"] and report["missing_skills"] == []
+    assert [gap["skill"] for gap in report["priorities"]] == ["Django or React"]
+
+
+def test_removed_and_edited_options_change_the_choice(user, make, skills):
+    resume, job = make(held=["Python"], required=["C", "Python", "Django"])
+    with_choice(job, skills, "C", "Python")
+    JobSkill.objects.filter(skill__name="Python").update(is_deleted=True)
+    assert names(match_resume_to_job(user, resume.pk, job.pk)["missing_skills"]) == ["C", "Django"]
+    JobSkill.objects.filter(skill__name="C").update(is_required=False)
+    [_, c] = match_resume_to_job(user, resume.pk, job.pk)["missing_skills"]
+    assert (c["skill"], c["is_required"]) == ("C", False)
+    JobSkill.objects.filter(skill__name="C").update(is_deleted=True)
+    assert names(match_resume_to_job(user, resume.pk, job.pk)["missing_skills"]) == ["Django"]
+
+
+def test_jobs_analyzed_before_choices_existed_count_each_skill(user, make):
+    resume, job = make(held=["Python"], required=["Python", "C"])
+    assert "alternatives" not in job.parsed_requirements
+    assert match_resume_to_job(user, resume.pk, job.pk)["overall_score"] == "50.00"
 
 
 def test_soft_and_one_letter_skills_are_never_related(user, make):
@@ -190,8 +234,8 @@ def test_deleted_and_unfinished_records_cannot_be_matched(user, make):
     _, pending = make(required=["Python"], parsed_requirements=None)
     _, failed = make(required=["Python"], parsed_requirements={"error": {"code": "x", "message": "x"}})
     _, deleted = make(required=["Python"], is_deleted=True)
-    assert [code(resume, j) for j in (pending, failed, deleted)] == ["job_not_ready", "job_not_ready", "not_found"]
+    assert [code(resume, j) for j in (pending, failed, deleted)] == ["job_processing", "job_failed", "not_found"]
     Resume.objects.filter(pk=resume.pk).update(embedding=None)
-    assert code(resume, job) == "resume_not_ready"
+    assert code(resume, job) == "resume_processing"
     Resume.objects.filter(pk=resume.pk).update(is_deleted=True)
     assert code(resume, job) == "not_found"

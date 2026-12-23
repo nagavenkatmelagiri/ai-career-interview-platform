@@ -1,5 +1,6 @@
 import uuid
 from django.db import models
+from django.utils import timezone
 
 class TimeStampedUUIDModel(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -11,3 +12,9 @@ class TimeStampedUUIDModel(models.Model):
 
     class Meta:
         abstract = True
+
+    def soft_delete(self):
+        """Hide the row. Its data, including any uploaded file, is kept."""
+        self.is_deleted = True
+        self.deleted_at = timezone.now()
+        self.save(update_fields=["is_deleted", "deleted_at", "updated_at"])

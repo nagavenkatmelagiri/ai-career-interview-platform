@@ -58,6 +58,16 @@ def test_curated_list_flags_short_ambiguous_names():
     assert {"Go", "R", "C"} <= ambiguous
 
 
+def test_interchangeable_families_have_rivals_of_one_category():
+    families = {}
+    for e in read_catalog():
+        if "interchangeable" in e:
+            families.setdefault(e["interchangeable"], []).append(e["category"])
+    assert families
+    for family, categories in families.items():
+        assert len(categories) > 1 and len(set(categories)) == 1, family
+
+
 # --- Validation ---------------------------------------------------------------
 
 
@@ -76,6 +86,7 @@ def test_curated_list_flags_short_ambiguous_names():
         ([entry("React", alias="RJS")], "unknown keys"),
         ([{"name": "React"}], "missing or unknown keys"),
         ([entry("React", ambiguous=["Go"])], "not a name or alias"),
+        ([entry("React", interchangeable=1)], "must be text"),
         (["React"], "must be an object"),
         ([], "non-empty list"),
     ],

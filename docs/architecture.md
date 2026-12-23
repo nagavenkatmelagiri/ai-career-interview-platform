@@ -19,7 +19,7 @@ flowchart LR
 
 - `backend/apps/` holds the domain apps. They own all database access, API endpoints and Celery tasks.
 - `backend/ai/` holds parsing, skill matching, job reading, scoring, embedding and LLM code. It never imports Django. Callers pass in plain data and configuration, and get plain data back.
-- `backend/core/` holds shared base models.
+- `backend/core/` holds shared base models and API behaviour: errors, paging and rate limits.
 
 ## Decisions
 
@@ -31,9 +31,22 @@ flowchart LR
 | Embeddings on CPU | MiniLM is small, so GPU memory stays free for Ollama |
 | Local LLM through Ollama | No API cost, and resumes stay on the machine |
 
+## API
+
+Endpoints are described in [api.md](api.md). Views are thin: they check input, call a service in the same app and turn its errors into responses.
+
+- **Login by default.** `IsAuthenticated` is the default permission, so a new endpoint is private unless its view says otherwise.
+- **Ownership** is part of every query, so another user's object is a 404 and its existence is not revealed.
+- **Errors** share one handler in `core/api.py`. Unexpected ones are logged and return a generic message, even with `DEBUG` on.
+- **Rate limits** use Redis so that all server processes share them.
+- **Emails are usernames.** The model's email column is not unique, but its username column is. Storing the lower-case email there lets the database reject duplicates without a migration. An account made with `createsuperuser` can use the API only if its username is its email in lower case.
+- **Deleting** sets `is_deleted` and keeps the row and file.
+
+**Before deployment:** restrict `CORS_ALLOW_ALL_ORIGINS` and `ALLOWED_HOSTS`, turn `DEBUG` off, serve over HTTPS, set `NUM_PROXIES`, and decide on permanent erasure, email verification and password reset.
+
 ## Resume processing
 
-Implemented in `apps/resumes/services.py` and `ai/parsing/`. The upload and status endpoints are not built yet.
+Implemented in `apps/resumes/services.py` and `ai/parsing/`.
 
 1. `create_resume()` checks the type and size from the file content, stores the file under a random name and creates a `Resume` with status `PENDING`.
 2. It queues the `resumes.parse` task once the database transaction commits.
@@ -72,11 +85,27 @@ If analysis fails, the error is logged and the resume stays `COMPLETED`, because
 - **Years** use the lower end of a range. Statements about the company ("20 years in business") are ignored.
 - **Company boilerplate** under known headings, such as "About us" and "Benefits", is left out of matching and the embedding.
 
+### Alternatives
+
+Some skills are offered as a choice, and any one of them meets the requirement:
+
+| Wording | Read as |
+|---|---|
+| "PostgreSQL or MySQL", "Python and/or Java", "MySQL, MariaDB or SQLite" | One choice. Items before a comma join only if they are the same category as the next, so "Python, MySQL or SQLite" is Python plus one choice |
+| "one of the following: Python, Java, Go", also as a bullet list | One choice. A bullet list ends at the first item of another category or with other words in it |
+| "React/Angular", "AWS/Azure" | One choice, because `skills.json` marks them as `interchangeable` |
+| "HTML/CSS", "Java/Python", "Linux/Docker" | Separate skills. An unclear slash is a list, so a gap is never hidden |
+| "Python and SQL", "Python, Java" | Separate skills |
+
+If one option is also clearly required on its own elsewhere, that settles the choice and the other options are dropped. Each option still has its own `JobSkill` row; the grouping is stored in `parsed_requirements["alternatives"]`. Removing a row removes that option.
+
+Jobs analyzed before this was added have no groups, so each skill counts separately. Completed jobs are not analyzed again; delete and resubmit a job to group its skills.
+
 Jobs have no status column. `job_status()` derives it from `parsed_requirements`: empty is pending, `{"error": {"code", "message"}}` is failed and anything else is complete. A retry keeps `JobSkill` rows and minimum years that a person entered. `manage.py analyze_jobs` retries pending and failed jobs.
 
 ## Match scoring
 
-`match_resume_to_job(user, resume_id, job_id)` in `apps/matching/services.py` returns a report and saves a summary. It takes milliseconds, so it does not use Celery. Users can only match their own resumes with their own jobs; a job without an owner cannot be matched by anyone.
+`match_resume_to_job(user, resume_id, job_id)` in `apps/matching/services.py` returns a report and saves it; `get_match()` reads it back. It takes milliseconds, so it does not use Celery. Users can only match their own resumes with their own jobs; a job without an owner cannot be matched by anyone.
 
 | Part | Points | Rule |
 |---|---|---|
@@ -84,6 +113,7 @@ Jobs have no status column. `job_status()` derives it from `parsed_requirements`
 | Experience | 25 | Resume months / required months, up to full points |
 | Soft skills | 10 | Same rule as technical skills |
 
+- A choice of skills counts once. It is met by any option, and is one gap when none is held.
 - The weights live in `ai/matching/scoring.py`. Parts are rounded to two decimals and the overall score is their exact sum.
 - If the job does not mention soft skills or years, or the resume's total experience could not be read, that part is "not assessed" and its points are spread over the others in proportion.
 - If the job has no recognised technical skills, there is no score at all.
@@ -92,7 +122,7 @@ Jobs have no status column. `job_status()` derives it from `parsed_requirements`
 
 **Limits**
 
-- "PostgreSQL or MySQL" counts as two requirements, not a choice of one.
+- Choices are recognised only in the wordings above. "Python (Java also considered)" counts as two requirements.
 - Experience counts all dated work, whatever the field. Years for single skills are recorded but not checked.
 - A resume without readable dates is scored on its other parts, so its score can be higher than if its experience were known to be short.
 - Similarity misses some real relatives (Docker and Kubernetes, 0.25) and accepts some weak ones (Angular and Node.js, 0.48).

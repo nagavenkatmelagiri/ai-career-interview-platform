@@ -12,7 +12,7 @@ _CENT = Decimal("0.01")
 
 @dataclass(frozen=True)
 class JobSkillInput:
-    key: str
+    keys: tuple[str, ...]  # Usually one skill. Any one of several alternatives is enough.
     is_soft: bool
     is_required: bool
     importance: Decimal = Decimal(1)
@@ -72,7 +72,7 @@ def _skill_ratio(skills: list[JobSkillInput], held: Collection[str], label: str)
     total = sum((skill.weight for skill in skills), Decimal(0))
     if not total:
         return None, f"Not assessed: no {label} skills were recognised in the job."
-    matched = [skill for skill in skills if skill.key in held]
+    matched = [skill for skill in skills if any(key in held for key in skill.keys)]
     earned = sum((skill.weight for skill in matched), Decimal(0))
     counts = []
     for required, name in ((True, "required"), (False, "preferred")):

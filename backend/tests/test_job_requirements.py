@@ -17,7 +17,8 @@ JOBS = Path(__file__).parent / "fixtures" / "jobs"
 @pytest.fixture(scope="module")
 def matcher():
     return SkillMatcher(
-        SkillTerms(e["name"], e["name"], tuple(e["aliases"]), frozenset(e.get("ambiguous", [])))
+        SkillTerms(e["name"], e["name"], tuple(e["aliases"]), frozenset(e.get("ambiguous", [])),
+                   e["category"], e.get("interchangeable", ""))
         for e in read_catalog()
     )
 
@@ -69,6 +70,54 @@ def test_required_and_preferred_wording(needs, text, expected):
 )
 def test_negated_skills_are_not_requirements(needs, text, expected):
     assert needs(text) == expected
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("PostgreSQL or MySQL", [{"PostgreSQL", "MySQL"}]),
+        ("PostgreSQL (or MySQL)", [{"PostgreSQL", "MySQL"}]),
+        ("Python and/or Java", [{"Python", "Java"}]),
+        ("MySQL, MariaDB, or SQLite", [{"MySQL", "MariaDB", "SQLite"}]),
+        ("Python, MySQL or SQLite", [{"MySQL", "SQLite"}]),  # Python is another kind of skill.
+        ("Either React or Angular, and Docker", [{"React", "Angular"}]),
+        ("One of the following: Python, Java or Go", [{"Python", "Java", "Go"}]),
+        ("At least one of these languages: Python, Java", [{"Python", "Java"}]),
+        ("one of Python, Java and Go, plus Docker", [{"Python", "Java", "Go"}]),
+        ("one of Python or Java, and SQL", [{"Python", "Java"}]),
+        ("Experience with one of the following:\n• Python\n• Java\n• Docker", [{"Python", "Java"}]),
+        # A slash is only a choice between known rivals.
+        ("React/Angular/Vue experience", [{"React", "Angular", "Vue.js"}]),
+        ("AWS/Azure", [{"AWS", "Microsoft Azure"}]),
+        ("HTML/CSS", []),
+        ("CI/CD", []),
+        ("C/C++", []),
+        ("Java/Python", []),
+        ("Linux/Docker", []),
+        ("Python and SQL", []),
+        ("Python, Java", []),
+        ("one of the largest Python, Java shops", []),
+        ("No Python or Java experience required", []),
+    ],
+)
+def test_alternatives(read, text, expected):
+    assert [set(group.keys) for group in read(text).alternatives] == expected
+
+
+def test_alternatives_share_one_need(read):
+    result = read("React or Angular required, GraphQL or gRPC preferred")
+    assert [(set(g.keys), g.need.value) for g in result.alternatives] == [
+        ({"React", "Angular"}, R), ({"GraphQL", "gRPC"}, P)]
+    assert {s.key: s.need.value for s in result.skills} == {"React": R, "Angular": R, "GraphQL": P, "gRPC": P}
+
+
+def test_a_separate_requirement_settles_a_choice(read):
+    result = read("Requirements\n• Strong PostgreSQL\n• PostgreSQL or MySQL")
+    assert result.alternatives == []
+    assert [s.key for s in result.skills] == ["PostgreSQL"]
+    # An assumed mention does not: the choice is the clearer statement.
+    result = read("Work with PostgreSQL daily\nRequirements\n• PostgreSQL or MySQL")
+    assert [set(g.keys) for g in result.alternatives] == [{"PostgreSQL", "MySQL"}]
 
 
 def test_headings_decide_and_boilerplate_is_ignored(read):
@@ -134,6 +183,7 @@ def test_backend_job(read):
         "Python": R, "PostgreSQL": R, "MySQL": R, "Docker": R, "Kubernetes": R, "Communication": R,
         "Redis": P, "FastAPI": P, "GraphQL": P,
     }
+    assert [g.keys for g in result.alternatives] == [("PostgreSQL", "MySQL")]
     assert result.minimum_years == 3
     assert result.minimum_years_source == "3+ years of experience in backend development"
     assert next(s for s in result.skills if s.key == "Python").source == "Strong Python skills"
@@ -145,6 +195,7 @@ def test_job_written_as_paragraphs(read):
         "SQL": R, "Microsoft Excel": R, "Python": P, "Tableau": R, "Power BI": R, "Snowflake": P,
         "Communication": R, "Teamwork": A,
     }
+    assert [g.keys for g in result.alternatives] == [("Tableau", "Power BI")]
     assert result.minimum_years == 2
 
 
@@ -155,7 +206,8 @@ def test_empty_or_odd_text(read, text):
 
 
 @pytest.mark.parametrize(
-    "unit", ["no ", "1 year ", "must ", "(Python, ", "a\n", "Python preferred, ", "1 to ", "not ", "- ", "years of "])
+    "unit", ["no ", "1 year ", "must ", "(Python, ", "a\n", "Python preferred, ", "1 to ", "not ", "- ", "years of ", "Python or ",
+             "Python/", "React/Angular/", "one of ", "one of Python, "])
 def test_hostile_text_is_read_quickly(read, unit):
     started = time.monotonic()
     read((unit * 20_000)[:20_000])

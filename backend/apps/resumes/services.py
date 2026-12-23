@@ -54,7 +54,7 @@ def _enqueue(resume_id) -> None:
 def process_resume(resume_id) -> None:
     """Parse a stored resume and save the result. Safe to run more than once."""
     resume = Resume.objects.get(pk=resume_id)
-    if resume.status == ParsingStatus.COMPLETED:
+    if resume.is_deleted or resume.status == ParsingStatus.COMPLETED:
         return
     resume.status = ParsingStatus.PROCESSING
     resume.save(update_fields=["status", "updated_at"])

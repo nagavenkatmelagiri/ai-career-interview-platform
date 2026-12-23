@@ -12,7 +12,7 @@ from apps.skills.matching import build_matcher
 
 logger = logging.getLogger(__name__)
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2  # 2 added "alternatives"
 MIN_LETTERS = 50
 MAX_CHARS = 20_000  # About ten pages. Also bounds the work on Windows, where Celery time limits do nothing.
 
@@ -130,6 +130,16 @@ def _to_json(requirements: JobRequirements) -> dict:
                 "minimum_years": None if skill.minimum_years is None else float(skill.minimum_years),
             }
             for skill in requirements.skills
+        ],
+        # Each entry is one requirement that any of its skills meets.
+        "alternatives": [
+            {
+                "skill_ids": list(group.keys),
+                "source": group.source,
+                "is_required": group.need is not Need.PREFERRED,
+                "assumed": group.need is Need.ASSUMED,
+            }
+            for group in requirements.alternatives
         ],
         "warnings": [] if requirements.skills else ["no_skills_found"],
     }
