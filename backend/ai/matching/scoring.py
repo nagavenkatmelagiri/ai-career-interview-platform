@@ -40,15 +40,21 @@ def score_match(
     held: Collection[str],
     required_years: Decimal,
     resume_months: int | None,
+    experience_listed: bool = True,
 ) -> Score:
-    """`resume_months` is None when the resume's total experience could not be read."""
+    """`resume_months` is None when the resume's total experience is not known.
+
+    `experience_listed` says whether the resume has a work experience section at all. Without
+    one, experience scores zero; with one that has no readable dates, it is not assessed.
+    """
     job_skills = list(job_skills)
     ratios: dict[str, Decimal | None] = {}
     explanations: dict[str, str] = {}
     for part, is_soft in (("technical", False), ("soft", True)):
         ratios[part], explanations[part] = _skill_ratio(
             [skill for skill in job_skills if skill.is_soft == is_soft], held, "soft" if is_soft else "technical")
-    ratios["experience"], explanations["experience"] = _experience_ratio(required_years, resume_months)
+    ratios["experience"], explanations["experience"] = _experience_ratio(
+        required_years, resume_months, experience_listed)
 
     # Years or soft skills alone say too little about fit, so they never produce a score.
     if ratios["technical"] is None:
@@ -83,9 +89,13 @@ def _skill_ratio(skills: list[JobSkillInput], held: Collection[str], label: str)
         f"Matched {' and '.join(counts)} {label} skills: {_plain(earned)} of {_plain(total)} weighted.")
 
 
-def _experience_ratio(required_years: Decimal, resume_months: int | None) -> tuple[Decimal | None, str]:
+def _experience_ratio(
+    required_years: Decimal, resume_months: int | None, experience_listed: bool
+) -> tuple[Decimal | None, str]:
     if required_years <= 0:
         return None, "Not assessed: the job does not state a minimum."
+    if resume_months is None and not experience_listed:
+        return Decimal(0), f"No work experience is listed; the job asks for {_plain(required_years)} years."
     if resume_months is None:
         return None, (
             f"Not assessed: the job asks for {_plain(required_years)} years, but the resume's total "

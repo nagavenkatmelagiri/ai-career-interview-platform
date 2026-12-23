@@ -74,6 +74,22 @@ def test_no_score_without_technical_skills(jobs):
     assert set(points(score).values()) == {None}
 
 
+def test_no_listed_experience_scores_zero():
+    jobs = [technical("a"), technical("b")]
+    # Technical 1 of 2 and experience 0. Soft is not assessed, so 65 and 25 share 100 points:
+    # 1/2 x 72.22 = 36.11, and 0 of 27.78.
+    score = score_match(jobs, {"a"}, Decimal(3), None, experience_listed=False)
+    assert (score.parts["technical"].points, score.parts["experience"].points) == (Decimal("36.11"), 0)
+    assert score.parts["experience"].maximum == Decimal("27.78")
+    assert score.overall == Decimal("36.11")
+    assert score.parts["experience"].explanation == "No work experience is listed; the job asks for 3 years."
+    # Listed but unreadable: not assessed, so technical takes all 100 points.
+    assert score_match(jobs, {"a"}, Decimal(3), None).overall == 50
+    # The job asks for no years: not assessed either.
+    no_minimum = score_match(jobs, {"a"}, Decimal(0), None, experience_listed=False)
+    assert (no_minimum.overall, no_minimum.parts["experience"].points) == (50, None)
+
+
 def test_alternatives_count_once_and_any_option_is_enough():
     jobs = [technical("a"), JobSkillInput(("b", "c", "d"), is_soft=False, is_required=True)]
     for held, expected in (({"a"}, 50), ({"a", "c"}, 100), ({"a", "b", "c", "d"}, 100), ({"d"}, 50)):

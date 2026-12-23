@@ -185,6 +185,25 @@ def test_unreadable_experience_is_reported(user, make):
     assert any("could not be read" in note and "other parts only" in note for note in report["notes"])
 
 
+@pytest.mark.parametrize("parsed, years, score, experience, note", [
+    # Technical 65 and experience 25 share 100 points: 65 / 90 = 72.22 and 0 of 27.78.
+    ({"sections": {"skills": "Python"}}, 5, "72.22", "0.00", "counts as zero"),
+    ({"sections": {"skills": "Python", "experience": "Kite tester"}}, 5, "100.00", "not assessed", "could not be read"),
+    ({"sections": {"skills": "Python"}}, 0, "100.00", "not assessed", None),
+    # Without headings, or in a stored result without sections, nobody can tell.
+    ({"sections": {"header": "Plain text"}}, 5, "100.00", "not assessed", "could not be read"),
+    ({}, 5, "100.00", "not assessed", "could not be read"),
+])
+def test_unlisted_and_unreadable_experience(user, make, parsed, years, score, experience, note):
+    resume, job = make(held=["Python"], required=["Python"], years=years, months=None)
+    resume.parsed_json = parsed
+    resume.save()
+    report = match_resume_to_job(user, resume.pk, job.pk)
+    assert report["overall_score"] == score
+    assert report["parts"]["experience"]["points"] == experience
+    assert [note in text for text in report["notes"]] == ([True] if note else [])
+
+
 def test_removed_skills_are_respected(user, make):
     resume, job = make(held=["Python", "Django"], required=["Python", "Django", "React"])
     ResumeSkill.objects.filter(skill__name="Django").update(is_deleted=True)

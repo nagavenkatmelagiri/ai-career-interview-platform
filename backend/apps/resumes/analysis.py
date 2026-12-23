@@ -11,7 +11,8 @@ logger = logging.getLogger(__name__)
 
 _IGNORED_SECTIONS = {"contact", "interests", "references", "declaration"}
 # Degree names such as "Electronics and Communication" look like skills.
-_IGNORED_FOR_SKILLS = {"education"}
+# Having taken a course is weak evidence of a skill.
+_IGNORED_FOR_SKILLS = {"education", "coursework"}
 _CONTACT_LINE = re.compile(r"@|https?:|www\.|linkedin\.com|github\.com|(?:\d[\s().-]*){8}", re.IGNORECASE)
 
 

@@ -44,6 +44,8 @@ def extract_structure(sections: dict[str, list[str]], links: list[str], today: d
         "projects": _projects(sections.get("projects", [])),
         "skills": _skills(sections.get("skills", [])),
         "certifications": _items(sections.get("certifications", [])),
+        "coursework": _skills(_items(sections.get("coursework", []))),
+        "coding_practice": _items(sections.get("coding_practice", [])),
         "achievements": _items(sections.get("achievements", [])),
         "languages": _skills(sections.get("languages", [])),
     }
@@ -229,42 +231,134 @@ def _education(lines: list[str]) -> list[dict]:
 
 # --- Projects and skills -----------------------------------------------------
 
+_TITLE, _TECHNOLOGIES, _DETAIL = "title", "technologies", "detail"
+_TECHNOLOGY_LABEL = re.compile(
+    r"^(?:technologies|technology|tech stack|tech|tools|tools and technologies|stack)(?: used)?\s*:\s*", re.I)
+_STATUS = re.compile(
+    r"[\s|,(\[-]+(in development|under development|in progress|work in progress|ongoing|completed)[)\]]?$", re.I)
+_LINK_LABEL = re.compile(
+    r"\s*(?:\s[|-]\s|[|(\[])\s*(code|source code|source|github|repo|repository|demo|live demo|live|website|link)[)\]]?$", re.I)
+_SITE = re.compile(
+    # A bare "name.io" could be a library such as socket.io, so it needs more to count as a link.
+    r"[\s|,(\[]+(https?://\S+?|www\.\S+?|[a-z0-9-]+(?:\.[a-z0-9-]+)*\.com(?:/\S*?)?|"
+    r"[a-z0-9-]+(?:\.[a-z0-9-]+)+\.[a-z]{2,}(?:/\S*?)?|[a-z0-9-]+\.[a-z]{2,}/\S*?)[)\]]?$")
+_UNFINISHED = re.compile(r"\b(?:and|or|with|using|in|of|for|to|the|a|an|by|on|from|via)$", re.I)
+
+
 def _projects(lines: list[str]) -> list[dict]:
-    has_bullets = any(line.startswith(BULLET) for line in lines)
     projects: list[dict] = []
-    for item, is_title in _project_lines(lines, has_bullets):
-        if is_title or not projects:
-            projects.append({"name": item, "description": []})
+    for item, kind in _project_lines(lines):
+        if kind == _TITLE or not projects:
+            projects.append({**_project_title(item), "technologies": [], "description": []})
+        elif kind == _TECHNOLOGIES:
+            known = projects[-1]["technologies"]
+            # The end of a wrapped list can be a single item.
+            known += [x for x in _technologies(item) or _skills([item]) if x not in known]
         else:
             projects[-1]["description"].append(item)
     return projects
 
 
-def _project_lines(lines: list[str], has_bullets: bool):
-    if has_bullets and not lines[0].startswith(BULLET):
-        block: list[str] = []
-        for line in [*lines, None]:
-            starts_title = line is not None and not line.startswith(BULLET) and not line[0].islower() \
-                and _looks_like_title(line)
-            if block and (line is None or starts_title):
-                yield block[0], True
-                for item in _items(block[1:]):
-                    yield item, False
-                block = []
-            if line is not None:
-                block.append(line)
+def _project_title(text: str) -> dict:
+    """Separate the name from a status and links, which are often aligned to its right."""
+    name, status, links, labels = text, None, [], []
+    # The limit is far above any real title and keeps the work bounded.
+    while len(name) <= 200:
+        if not status and (match := _STATUS.search(name)):
+            status = match[1]
+        elif match := _LINK_LABEL.search(name):
+            labels.insert(0, match[1])
+        elif match := _SITE.search(name):
+            links.insert(0, match[1])
+        else:
+            break
+        rest = name[:match.start()].rstrip(" |,-")
+        if not rest:
+            break
+        name = rest
+    return {"name": name, "status": status, "links": links, "link_labels": labels}
+
+
+def _project_lines(lines: list[str]):
+    """Yield (text, kind) for every project title, technology list and detail."""
+    has_bullets = any(line.startswith(BULLET) for line in lines)
+    if not has_bullets or lines[0].startswith(BULLET):
+        # Bulleted titles, or a PDF that lost its bullet characters.
+        previous = None
+        for item in _items(lines):
+            if previous == _TITLE and _technologies(item):
+                previous = _TECHNOLOGIES
+            else:
+                previous = _TITLE if has_bullets or _looks_like_title(item) else _DETAIL
+            yield item, previous
         return
-    # Bulleted titles, or a PDF that lost its bullet characters.
-    for item in _items(lines):
-        yield item, has_bullets or _looks_like_title(item)
+
+    longest = max(map(len, lines))
+    details: list[str] = []
+    previous = _DETAIL
+    for index, line in enumerate(lines):
+        following = lines[index + 1] if index + 1 < len(lines) else ""
+        before = lines[index - 1] if index else ""
+        if _TECHNOLOGY_LABEL.match(_strip_bullet(line)):
+            kind = _TECHNOLOGIES
+        elif line.startswith(BULLET):
+            kind = _DETAIL
+        elif previous == _TITLE and _technologies(line):
+            kind = _TECHNOLOGIES
+        elif previous == _TECHNOLOGIES and before.endswith(","):
+            kind = _TECHNOLOGIES
+        elif index == 0 or (not line[0].islower() and (
+                _looks_like_title(line)
+                or _is_title_by_position(line, following, before.endswith(".") or len(before) < 0.8 * longest))):
+            kind = _TITLE
+        else:
+            kind = _DETAIL
+
+        if kind == _DETAIL:
+            details.append(line)
+        else:
+            yield from ((item, _DETAIL) for item in _items(details))
+            details = []
+            yield _strip_bullet(line), kind
+        previous = kind
+    yield from ((item, _DETAIL) for item in _items(details))
 
 
 def _looks_like_title(line: str) -> bool:
-    first = re.sub(r"\W", "", line.split()[0]).lower()
-    # Descriptions usually open with a past-tense verb ("Built", "Trained").
-    is_action = first.endswith("ed") or first in {
+    word = line.split()[0]
+    first = re.sub(r"\W", "", word).lower()
+    # Descriptions usually open with a past-tense verb ("Built", "Trained"), but not "AI-Assisted".
+    is_action = (first.endswith("ed") and "-" not in word) or first in {
         "built", "wrote", "led", "made", "ran", "using", "used", "won", "set", "technologies", "tech", "tools"}
-    return len(line) <= 90 and not line.endswith((".", ",")) and not is_action
+    return _has_title_shape(line) and not is_action
+
+
+def _has_title_shape(line: str) -> bool:
+    return len(line) <= 90 and not line.endswith((".", ","))
+
+
+def _is_title_by_position(line: str, following: str, previous_ended: bool) -> bool:
+    """Recognise "Distributed Cache", which opens like a description, by what surrounds it."""
+    if not _has_title_shape(line) or _UNFINISHED.search(line) or not previous_ended:
+        return False
+    return bool(_STATUS.search(line)) or (not following.startswith(BULLET) and bool(_technologies(following)))
+
+
+def _technologies(line: str) -> list[str]:
+    """Return the items of a line such as "React, Django, Docker", or [] if it is something else."""
+    line = _strip_bullet(line)
+    label = _TECHNOLOGY_LABEL.match(line)
+    if not label and (
+        len(line) > 200 or line.endswith(".") or line[0].islower()
+        or _ROLE.search(line) or _INSTITUTION.search(line) or _YEAR.search(line) or _URL.search(line)
+    ):
+        return []
+    items = _skills([line[label.end():] if label else line])
+    items = [re.sub(r"^and\s+", "", item) for item in items]
+    if label:
+        return items
+    is_list = len(items) >= 2 or line.endswith(",")
+    return items if is_list and all(len(item.split()) <= 4 and len(item) <= 40 for item in items) else []
 
 
 def _skills(lines: list[str]) -> list[str]:

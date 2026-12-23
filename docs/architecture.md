@@ -53,9 +53,15 @@ Implemented in `apps/resumes/services.py` and `ai/parsing/`.
 3. The worker sets `PROCESSING`, then saves the text and structured data as `COMPLETED`, or a reason as `FAILED`.
 4. The client polls the resume until it finishes.
 
+Projects are split into name, status ("In Development"), links, technologies and description. The line under a title counts as its technologies when it is a short comma-separated list, or starts with a label such as "Tech stack:".
+
 The parser runs in stages: `extract` (file to text), `clean` (normalize), `sections` (split by heading) and `structure` (contact, experience, education, projects, skills). It is rule-based, so results are repeatable and never contain invented facts. Missing values are `null` or empty, and `warnings` lists what could not be found.
 
 `Resume.parsed_json` holds the parser output, or `{"error": {"code", "message"}}` when parsing failed.
+
+`warnings` tells apart a resume without a work experience section (`experience_section_not_found`) from one whose dates could not be read (`experience_dates_not_found`).
+
+A completed resume is never parsed again, so parser improvements do not reach stored resumes. Upload the file again to get a new result.
 
 **Limits:** 5 MB, 15 PDF pages, English headings. Scanned resumes are rejected because there is no OCR.
 
@@ -72,7 +78,7 @@ If analysis fails, the error is logged and the resume stays `COMPLETED`, because
 
 - Matching finds only listed names and aliases, in English. It does not understand negation ("no Java experience") or employers named after a product.
 - Names that are also ordinary words, such as "Go", need evidence: an item in a skills list, or exact capitals next to another skill or technical noun. Some real mentions in prose are missed as a result.
-- The education and interests sections are not searched for skills.
+- The education, coursework and interests sections are not searched for skills: having taken a course is weak evidence. Coding practice is searched.
 - One vector represents a whole resume, so search ranks overall similarity and cannot point to a section.
 - Semantic search always returns the nearest results, even when nothing is relevant. `distance` shows how close they are.
 
@@ -115,7 +121,8 @@ Jobs have no status column. `job_status()` derives it from `parsed_requirements`
 
 - A choice of skills counts once. It is met by any option, and is one gap when none is held.
 - The weights live in `ai/matching/scoring.py`. Parts are rounded to two decimals and the overall score is their exact sum.
-- If the job does not mention soft skills or years, or the resume's total experience could not be read, that part is "not assessed" and its points are spread over the others in proportion.
+- If the job does not mention soft skills or years, or the dates in the resume's work experience could not be read, that part is "not assessed" and its points are spread over the others in proportion.
+- If the job asks for years and the resume has no work experience section, experience scores 0. This is decided from the stored section names, so it also applies to resumes parsed earlier. A resume without any recognised headings is not assessed instead, because nobody can tell.
 - If the job has no recognised technical skills, there is no score at all.
 - **Related skills** are held skills in the same category whose vectors have a similarity of at least 0.445. They are shown beside the gap but earn no points.
 - Overall text similarity is shown for information and does not affect the score.
@@ -124,7 +131,8 @@ Jobs have no status column. `job_status()` derives it from `parsed_requirements`
 
 - Choices are recognised only in the wordings above. "Python (Java also considered)" counts as two requirements.
 - Experience counts all dated work, whatever the field. Years for single skills are recorded but not checked.
-- A resume without readable dates is scored on its other parts, so its score can be higher than if its experience were known to be short.
+- Work experience under a heading the parser does not know counts as not listed, so it scores 0.
+- A resume with unreadable dates is scored on its other parts, so its score can be higher than if its experience were known to be short.
 - Similarity misses some real relatives (Docker and Kubernetes, 0.25) and accepts some weak ones (Angular and Node.js, 0.48).
 - Only listed skills are recognised, and wording rules are English only.
 

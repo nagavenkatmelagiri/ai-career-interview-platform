@@ -7,7 +7,7 @@ from ai.parsing.extract import extract
 from ai.parsing.sections import HEADER, split_sections
 from ai.parsing.structure import extract_structure
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2  # 2 added project details, coursework and coding_practice
 
 
 @dataclass
@@ -28,6 +28,8 @@ def parse_resume(data: bytes, today: date | None = None) -> ParsedResume:
         warnings.append("no_sections_found")
     if sections.get("experience") and not structure["experience"]:
         warnings.append("experience_dates_not_found")
+    elif "experience" not in sections and set(sections) != {HEADER}:
+        warnings.append("experience_section_not_found")
     if not structure["contact"]["name"]:
         warnings.append("name_not_found")
 
