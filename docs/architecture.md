@@ -4,7 +4,7 @@ The platform is a **Django modular monolith**. Celery runs slow AI work in the b
 
 ```mermaid
 flowchart LR
-    UI[React frontend - planned] -->|REST + JWT| API[Django / DRF]
+    UI[React frontend] -->|REST + JWT| API[Django / DRF]
     API --> DB[(PostgreSQL 16 + pgvector)]
     API --> Media[Local MEDIA_ROOT]
     API -->|enqueue| Redis[(Redis)]
@@ -20,6 +20,7 @@ flowchart LR
 - `backend/apps/` holds the domain apps. They own all database access, API endpoints and Celery tasks.
 - `backend/ai/` holds parsing, skill matching, job reading, scoring, embedding and LLM code. It never imports Django. Callers pass in plain data and configuration, and get plain data back.
 - `backend/core/` holds shared base models and API behaviour: errors, paging and rate limits.
+- `frontend/` is a separate React application that uses only the public API.
 
 ## Decisions
 
@@ -40,9 +41,22 @@ Endpoints are described in [api.md](api.md). Views are thin: they check input, c
 - **Errors** share one handler in `core/api.py`. Unexpected ones are logged and return a generic message, even with `DEBUG` on.
 - **Rate limits** use Redis so that all server processes share them.
 - **Emails are usernames.** The model's email column is not unique, but its username column is. Storing the lower-case email there lets the database reject duplicates without a migration. An account made with `createsuperuser` can use the API only if its username is its email in lower case.
+- **Password changes** end every session. Tokens carry a hash of the password hash (`CHECK_REVOKE_TOKEN`), so no token list is stored. The library does not check it on refresh, so `RefreshSerializer` does.
 - **Deleting** sets `is_deleted` and keeps the row and file.
 
 **Before deployment:** restrict `CORS_ALLOW_ALL_ORIGINS` and `ALLOWED_HOSTS`, turn `DEBUG` off, serve over HTTPS, set `NUM_PROXIES`, and decide on permanent erasure, email verification and password reset.
+
+## Frontend
+
+React and TypeScript, described in [frontend/README.md](../frontend/README.md).
+
+- **One origin.** The browser talks only to the website, which passes `/api` on to Django. The frontend therefore needs no CORS settings.
+- **Server data** lives in TanStack Query, not in a second store. Its cache is cleared at login, logout and when a session ends, so the next person on the same computer never sees it.
+- **Status polling** starts at 1.5 seconds, slows to 5, and stops when the work is finished or the page is left.
+- **Skill gaps across jobs** are counted in the browser from `GET /matches/`, using the latest comparison of each job.
+- **Tokens.** The access token is kept in memory only. The refresh token is in `sessionStorage`, so a login survives a reload but not closing the tab. Requests that fail together share one refresh.
+
+**Remaining risk:** a script injected into the page could read the refresh token and use it for up to a day. React shows all resume and job text as plain text, and only http and https links are clickable, which makes injection unlikely but not impossible. Before a public deployment, consider an `HttpOnly` cookie and a Content Security Policy.
 
 ## Resume processing
 

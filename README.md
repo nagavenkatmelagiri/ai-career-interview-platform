@@ -2,14 +2,14 @@
 
 A platform that analyzes resumes, compares them with job descriptions, identifies skill gaps and runs AI-assisted mock interviews. AI models run locally.
 
-**Status:** environment, resume parsing (PDF and DOCX), skill matching, semantic search, job analysis, match scoring and the REST API are complete. Interview practice and the frontend are not implemented yet.
+**Status:** environment, resume parsing (PDF and DOCX), skill matching, semantic search, job analysis, match scoring, the REST API and the website are complete. Interview practice is not implemented yet.
 
 ## Stack
 
 - **Backend:** Django 5.2 LTS, Django REST Framework, Celery
 - **Data:** PostgreSQL 16 with pgvector, Redis
 - **AI:** sentence-transformers (all-MiniLM-L6-v2), spaCy, Ollama with Qwen3
-- **Frontend (planned):** React
+- **Frontend:** React, TypeScript, Vite, Tailwind CSS, TanStack Query, Recharts
 
 ## Structure
 
@@ -20,6 +20,7 @@ backend/
   ai/            Framework-independent AI code; never imports Django
   core/          Shared base models and API behaviour
   tests/
+frontend/        React website; see frontend/README.md
 database/        Extension setup for a new PostgreSQL volume
 docs/            Architecture, database and API documentation
 ```
@@ -28,7 +29,7 @@ docs/            Architecture, database and API documentation
 
 ## Development setup (Windows PowerShell)
 
-Requires Python 3.13, Docker Desktop and [Ollama](https://ollama.com). PostgreSQL uses host port **5433** so it can run beside a native installation on 5432.
+Requires Python 3.13, Node.js 22.22 or newer, Docker Desktop and [Ollama](https://ollama.com). PostgreSQL uses host port **5433** so it can run beside a native installation on 5432.
 
 ```powershell
 docker compose up -d
@@ -49,23 +50,24 @@ Run a Celery worker in a second terminal, from `backend/`. Windows does not supp
 venv\Scripts\python -m celery -A config worker --pool=solo -l info
 ```
 
-API docs are at `http://127.0.0.1:8000/api/docs/`.
+Start the website in a third terminal, from `frontend/`:
+
+```powershell
+npm ci        # first time only
+npm run dev
+```
+
+Open `http://localhost:5173`. API docs are at `http://127.0.0.1:8000/api/docs/`.
 
 ## Try it with your own resume
 
-Needs an internet connection, because the docs page loads its interface from a CDN.
+1. Start the containers, server, worker and website as shown above. Leave the three terminals open.
+2. Open `http://localhost:5173` and create an account.
+3. **Resumes:** upload your PDF or DOCX. The first run is slower while the model loads. If it stays "Waiting", check that the worker is running.
+4. **Jobs:** paste a job description.
+5. On the job's page, click **Compare** to read the score, matched skills and gaps.
 
-1. Start the containers, server and worker as shown above. Leave both terminals open.
-2. Open `http://127.0.0.1:8000/api/docs/`. For each request below, open it, click **Try it out**, fill it in and click **Execute**.
-3. `POST /api/v1/auth/register`: enter an email and a password. Delete the name lines or fill them in.
-4. `POST /api/v1/auth/token`: use the same email and password, then copy the `access` value from the response, without its quotes.
-5. Click **Authorize** at the top, paste the value, then click **Authorize** and **Close**. It lasts 30 minutes; after that, repeat steps 4 and 5.
-6. `POST /api/v1/resumes/`: choose your PDF or DOCX and execute. Copy the `id` from the response.
-7. `POST /api/v1/jobs/`: enter a `title` and the job's `text`. JSON text must be on one line, so replace line breaks with `\n` and write `\"` for quotes. Copy the `id`.
-8. `GET /api/v1/resumes/{resume_id}/status/` and `GET /api/v1/jobs/{job_id}/status/`: repeat until `ready_to_match` is `true`. The first run is slower while the model loads. If it stays `PENDING`, check that the worker is running.
-9. `POST /api/v1/jobs/{job_id}/match/{resume_id}/`: read the score, matched skills and gaps.
-
-Press Ctrl+C in each terminal to stop. Your resume is stored in `backend/media/`, which git ignores, and deleting it through the API does not remove the file.
+Press Ctrl+C in each terminal to stop. Your resume is stored in `backend/media/`, which git ignores, and deleting it on the website does not remove the file.
 
 ## Try only the resume parser
 
@@ -95,10 +97,11 @@ venv\Scripts\python -m pytest
 venv\Scripts\python -m pytest -m "not integration"   # needs PostgreSQL only
 ```
 
-The first run downloads the embedding model.
+The first run downloads the embedding model. Frontend tests are described in [frontend/README.md](frontend/README.md#tests).
 
 ## Documentation
 
 - [Architecture](docs/architecture.md)
 - [Database](docs/database.md)
 - [API](docs/api.md)
+- [Frontend](frontend/README.md)

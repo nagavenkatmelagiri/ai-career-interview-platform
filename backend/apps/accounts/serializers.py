@@ -5,9 +5,13 @@ from django.db import IntegrityError, transaction
 from django.db.models import Q
 from rest_framework import serializers
 from rest_framework.exceptions import AuthenticationFailed
+from rest_framework_simplejwt.serializers import TokenRefreshSerializer
+from rest_framework_simplejwt.settings import api_settings
 from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.utils import get_md5_hash_password
 
 from apps.accounts.models import User
+from apps.jobs.models import InterviewDifficulty
 
 
 def normalize_email(email: str) -> str:
@@ -65,8 +69,59 @@ class LoginSerializer(serializers.Serializer):
             self.context.get("request"), username=normalize_email(attrs["email"]), password=attrs["password"])
         if user is None:  # The same answer for an unknown email, a wrong password and a disabled account.
             raise AuthenticationFailed("The email or password is incorrect.", "invalid_credentials")
-        refresh = RefreshToken.for_user(user)
-        return {"access": str(refresh.access_token), "refresh": str(refresh)}
+        return new_tokens(user)
+
+
+def new_tokens(user) -> dict:
+    refresh = RefreshToken.for_user(user)
+    return {"access": str(refresh.access_token), "refresh": str(refresh)}
+
+
+class RefreshSerializer(TokenRefreshSerializer):
+    """The library checks for a changed password only when an access token is used, not here."""
+
+    def validate(self, attrs):
+        refresh = self.token_class(attrs["refresh"])
+        user = User.objects.filter(pk=refresh.get(api_settings.USER_ID_CLAIM)).first()
+        if user is None or refresh.get(api_settings.REVOKE_TOKEN_CLAIM) != get_md5_hash_password(user.password):
+            raise AuthenticationFailed("Please log in again.", "session_ended")
+        return super().validate(attrs)
+
+
+class ProfileSerializer(serializers.ModelSerializer):
+    experience_level = serializers.ChoiceField(choices=InterviewDifficulty.choices, required=False)
+
+    class Meta:
+        model = User
+        fields = ["id", "email", "first_name", "last_name", "target_title", "experience_level", "date_joined"]
+        read_only_fields = ["email", "date_joined"]
+
+
+class PasswordChangeSerializer(serializers.Serializer):
+    """Needs context["user"]."""
+
+    current_password = serializers.CharField(
+        write_only=True, max_length=128, trim_whitespace=False, style={"input_type": "password"})
+    new_password = serializers.CharField(
+        write_only=True, max_length=128, trim_whitespace=False, style={"input_type": "password"})
+
+    def validate_current_password(self, value):
+        if not self.context["user"].check_password(value):
+            raise serializers.ValidationError("The current password is incorrect.", code="wrong_password")
+        return value
+
+    def validate_new_password(self, value):
+        try:
+            validate_password(value, self.context["user"])
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+        return value
+
+    def save(self):
+        user = self.context["user"]
+        user.set_password(self.validated_data["new_password"])
+        user.save(update_fields=["password", "updated_at"])
+        return user
 
 
 class TokenPairSerializer(serializers.Serializer):

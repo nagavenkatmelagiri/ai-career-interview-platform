@@ -22,7 +22,7 @@ Use `code` in programs; `detail` is for people and its wording may change. Probl
 | Status | Meaning |
 |---|---|
 | 400 | Invalid input, or a file or job text that cannot be used |
-| 401 | Missing, expired or invalid token, or a wrong email or password |
+| 401 | Missing, expired or invalid token, a session ended by a password change, or a wrong email or password |
 | 404 | Not found, deleted, or belongs to someone else |
 | 409 | The resume or job is still processing or has failed, so it cannot be matched |
 | 415 | Wrong content type |
@@ -35,7 +35,8 @@ Set in `DEFAULT_THROTTLE_RATES` in `config/settings.py`. Only POST counts, so po
 | Requests | Limit |
 |---|---|
 | Register | 10 per hour per IP address |
-| Log in and refresh, each | 10 per minute per IP address |
+| Log in and refresh, together | 10 per minute per IP address |
+| Password changes | 10 per hour per user |
 | Resume uploads | 20 per hour per user |
 | Job submissions | 30 per hour per user |
 
@@ -48,6 +49,9 @@ Counters are kept in Redis. Behind a reverse proxy, set `NUM_PROXIES`; otherwise
 | `POST /auth/register` | Create an account |
 | `POST /auth/token` | Log in |
 | `POST /auth/token/refresh` | Get a new access token |
+| `GET /auth/me` | Your profile |
+| `PATCH /auth/me` | Change your profile |
+| `POST /auth/password` | Change your password |
 | `GET /resumes/` | List resumes |
 | `POST /resumes/` | Upload a resume |
 | `GET /resumes/{id}/` | Parsed data and skills |
@@ -60,6 +64,7 @@ Counters are kept in Redis. Behind a reverse proxy, set `NUM_PROXIES`; otherwise
 | `DELETE /jobs/{id}/` | Delete a job |
 | `POST /jobs/{id}/match/{resume_id}/` | Compare, or refresh an earlier comparison |
 | `GET /jobs/{id}/match/{resume_id}/` | Read the last comparison |
+| `GET /matches/` | List your comparisons |
 
 ### Accounts
 
@@ -75,6 +80,17 @@ Counters are kept in Redis. Behind a reverse proxy, set `NUM_PROXIES`; otherwise
 Names are optional and other fields are ignored. Emails are stored in lower case, and one address can register once whatever its capitals. The email is also the username, so it is limited to 150 characters. Ownership of the address is not verified.
 
 `POST /auth/token` takes `email` and `password`, and returns `access` (30 minutes) and `refresh` (one day). `POST /auth/token/refresh` takes `refresh` and returns a new `access`. There is no logout endpoint: a client logs out by discarding its tokens.
+
+`GET /auth/me` returns the profile. `PATCH` changes any of the names, `target_title` and `experience_level` (`INTERN`, `JUNIOR`, `MID_LEVEL`, `SENIOR` or `STAFF_LEAD`). Other fields are ignored, and the email cannot be changed.
+
+```json
+{
+  "id": "1f912af0-…", "email": "priya@example.com", "first_name": "Priya", "last_name": "Sharma",
+  "target_title": "Backend Developer", "experience_level": "MID_LEVEL", "date_joined": "2026-12-23T08:09:11.402817Z"
+}
+```
+
+`POST /auth/password` takes `current_password` and `new_password`, and returns a new `access` and `refresh`. Every earlier token stops working at once: access tokens get 401 `password_changed` and refresh tokens get 401 `session_ended`.
 
 ### Resumes
 
@@ -158,6 +174,12 @@ Any one of the `options` meets the requirement. `assumed_required` is true when 
 - **A `null` score means "not assessed"**, not zero. `notes` says why.
 - `related_skills` are gaps where the person has a similar skill. They earn no points.
 - Codes: `resume_processing`, `resume_failed`, `job_processing` and `job_failed` (409); `not_found` and `match_not_found` (404).
+
+`GET /matches/` lists the saved comparisons, one for each resume and job, newest first. Deleted resumes and jobs are left out. Each row has the ids, `resume_name`, `job_title`, `company`, `compared_at`, `overall_score`, `parts` as above, and `gaps` without source lines:
+
+```json
+{"skill": "Tableau or Power BI", "options": ["Tableau", "Power BI"], "category": "DATA_SCIENCE_AI", "is_required": true, "related_skills_held": []}
+```
 
 [Match scoring](architecture.md#match-scoring) explains how points are calculated.
 

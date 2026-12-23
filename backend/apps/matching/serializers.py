@@ -1,3 +1,4 @@
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 
@@ -71,3 +72,32 @@ class MatchReportSerializer(serializers.Serializer):
     priorities = PrioritySerializer(many=True, help_text="All gaps, required ones first.")
     text_similarity = SimilaritySerializer()
     notes = serializers.ListField(child=serializers.CharField())
+
+
+class MatchGapSerializer(serializers.Serializer):
+    skill = serializers.CharField(help_text="A choice such as \"React or Angular\" is one gap.")
+    options = serializers.ListField(child=serializers.CharField())
+    category = serializers.CharField()
+    is_required = serializers.BooleanField()
+    related_skills_held = serializers.SerializerMethodField(help_text="Similar skills in the resume.")
+
+    def get_related_skills_held(self, gap) -> list[str]:
+        return [item["skill"] for item in gap.get("related_skills_held", [])]
+
+
+class MatchListSerializer(serializers.Serializer):
+    analysis_id = serializers.UUIDField(source="pk")
+    resume_id = serializers.UUIDField()
+    resume_name = serializers.CharField(source="resume.file_name")
+    job_id = serializers.UUIDField(source="job_description_id")
+    job_title = serializers.CharField(source="job_description.title")
+    company = serializers.CharField(source="job_description.company", allow_null=True)
+    compared_at = serializers.DateTimeField(source="updated_at")
+    overall_score = PointsField(source="learning_roadmap.score_details.overall_score")
+    parts = PartsSerializer(source="learning_roadmap.score_details.parts")
+    gaps = serializers.SerializerMethodField(help_text="Required gaps first.")
+
+    @extend_schema_field(MatchGapSerializer(many=True))
+    def get_gaps(self, analysis):
+        gaps = sorted(analysis.adjacent_skills + analysis.missing_skills, key=lambda gap: not gap["is_required"])
+        return MatchGapSerializer(gaps, many=True).data

@@ -128,3 +128,103 @@ def test_attempts_are_limited_and_cannot_be_disguised(client, monkeypatch, scope
     response = call(client)
     assert response.status_code == 429
     assert response.json()["code"] == "throttled"
+
+
+# --- Profile and password -------------------------------------------------------
+
+NEW_PASSWORD = "Different-horse-43"
+
+
+def logged_in(client):
+    register(client)
+    tokens = login(client).json()
+    client.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
+    return tokens
+
+
+def change_password(client, current=PASSWORD, new=NEW_PASSWORD):
+    return client.post("/api/v1/auth/password", {"current_password": current, "new_password": new}, format="json")
+
+
+def test_read_and_update_profile(client):
+    logged_in(client)
+    body = client.get("/api/v1/auth/me").json()
+    assert (body["email"], body["target_title"], body["experience_level"]) == (EMAIL, None, "MID_LEVEL")
+    changes = {"first_name": "Priya", "last_name": "Sharma", "target_title": "ML Engineer", "experience_level": "INTERN"}
+    response = client.patch("/api/v1/auth/me", changes, format="json")
+    assert response.status_code == 200
+    assert changes.items() <= response.json().items()
+    assert changes.items() <= client.get("/api/v1/auth/me").json().items()
+
+
+def test_profile_cannot_change_protected_fields(client):
+    logged_in(client)
+    before = User.objects.values().get()
+    response = client.patch("/api/v1/auth/me", {
+        "email": "new@example.com", "username": "new", "role": "ADMIN", "is_staff": True, "is_superuser": True,
+        "is_active": False, "password": "x", "id": "1"}, format="json")
+    assert response.status_code == 200
+    after = User.objects.values().get()
+    assert {**after, "updated_at": None} == {**before, "updated_at": None}
+    assert not {"role", "password", "is_staff"} & set(response.json())
+
+
+@pytest.mark.parametrize("field, value", [
+    ("experience_level", "WIZARD"), ("experience_level", ""), ("target_title", "x" * 151), ("first_name", "x" * 151)])
+def test_invalid_profile_values(client, field, value):
+    logged_in(client)
+    response = client.patch("/api/v1/auth/me", {field: value}, format="json")
+    assert response.status_code == 400 and field in response.json()
+
+
+def test_profile_needs_a_login(client):
+    assert client.get("/api/v1/auth/me").status_code == 401
+    assert client.patch("/api/v1/auth/me", {}, format="json").status_code == 401
+    assert change_password(client).status_code == 401
+
+
+def test_changing_the_password_ends_earlier_sessions(client):
+    old = logged_in(client)
+    response = change_password(client)
+    assert response.status_code == 200
+    # The old access and refresh tokens both stop working.
+    assert client.get("/api/v1/auth/me").status_code == 401
+    client.credentials()
+    refresh = client.post("/api/v1/auth/token/refresh", {"refresh": old["refresh"]}, format="json")
+    assert (refresh.status_code, refresh.json()["code"]) == (401, "session_ended")
+    # The new ones keep this person logged in.
+    renewed = client.post("/api/v1/auth/token/refresh", {"refresh": response.json()["refresh"]}, format="json")
+    for access in (response.json()["access"], renewed.json()["access"]):
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
+        assert client.get("/api/v1/auth/me").status_code == 200
+    client.credentials()
+    assert login(client).status_code == 401
+    assert login(client, password=NEW_PASSWORD).status_code == 200
+
+
+@pytest.mark.parametrize("values, field", [
+    ({"current": "wrong"}, "current_password"),
+    ({"new": "short"}, "new_password"),
+    ({"new": EMAIL}, "new_password"),
+    ({"new": ""}, "new_password"),
+])
+def test_invalid_password_changes(client, values, field):
+    logged_in(client)
+    response = change_password(client, **values)
+    assert response.status_code == 400 and field in response.json()
+    assert User.objects.get().check_password(PASSWORD)
+
+
+def test_password_guesses_are_limited(client, monkeypatch):
+    monkeypatch.setattr(ScopedRateThrottle, "THROTTLE_RATES", {
+        "login": "9/min", "register": "9/min", "password_change": "2/hour"})
+    logged_in(client)
+    assert [change_password(client, current="wrong").status_code for _ in range(3)] == [400, 400, 429]
+
+
+def test_a_token_of_a_removed_user_cannot_be_refreshed(client):
+    tokens = logged_in(client)
+    User.objects.all().delete()
+    client.credentials()
+    response = client.post("/api/v1/auth/token/refresh", {"refresh": tokens["refresh"]}, format="json")
+    assert response.status_code == 401

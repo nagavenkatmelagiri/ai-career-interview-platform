@@ -68,6 +68,20 @@ def get_match(user, resume_id, job_id) -> dict:
     return _to_report(analysis)
 
 
+def list_matches(user):
+    """The user's saved comparisons, newest first. Leaves out deleted resumes and jobs."""
+    return (
+        MatchAnalysis.objects.filter(
+            user=user, is_deleted=False, resume__is_deleted=False, job_description__is_deleted=False,
+            learning_roadmap__has_key="score_details")
+        .select_related("resume", "job_description")
+        .only(
+            "overall_score", "adjacent_skills", "missing_skills", "learning_roadmap", "updated_at",
+            "resume__file_name", "job_description__title", "job_description__company")
+        .order_by("-updated_at", "pk")
+    )
+
+
 def _to_report(analysis: MatchAnalysis) -> dict:
     return {
         "analysis_id": str(analysis.pk),
