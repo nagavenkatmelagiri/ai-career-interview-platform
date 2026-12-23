@@ -4,6 +4,7 @@
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
 export const MAX_JOB_CHARS = 20_000;
 export const MIN_JOB_LETTERS = 50;
+export const MAX_ANSWER_CHARS = 3_000;
 
 type Problem = string | undefined;
 
@@ -38,6 +39,11 @@ export function checkJobText(text: string): Problem {
   if (text.length > MAX_JOB_CHARS) return `Use at most ${MAX_JOB_CHARS.toLocaleString("en")} characters.`;
   const letters = text.match(/\p{L}/gu)?.length ?? 0;
   if (letters < MIN_JOB_LETTERS) return "Paste the full job description. This is too short to analyze.";
+}
+
+export function checkAnswer(answer: string): Problem {
+  if (!/[\p{L}\p{N}]/u.test(answer)) return "Write an answer first.";
+  if (answer.length > MAX_ANSWER_CHARS) return `Use at most ${MAX_ANSWER_CHARS.toLocaleString("en")} characters.`;
 }
 
 /** Keep only the fields that have a problem: {email: undefined} becomes {}. */

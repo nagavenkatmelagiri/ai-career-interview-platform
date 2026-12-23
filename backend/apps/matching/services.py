@@ -34,24 +34,31 @@ def match_resume_to_job(user, resume_id, job_id) -> dict:
 
     Each resume and job pair has one MatchAnalysis, which is updated on every run.
     """
+    with transaction.atomic():
+        resume, job = lock_ready_pair(user, resume_id, job_id)
+        return _to_report(_save(user, resume, job, compare(resume, job)))
+
+
+def lock_ready_pair(user, resume_id, job_id) -> tuple[Resume, JobDescription]:
+    """Return the user's own resume and job once both are analyzed, or raise MatchError.
+
+    Call it in a transaction. Locking the resume makes simultaneous requests for it wait.
+    """
     if user is None or user.pk is None:  # filter(user=None) would find jobs that have no owner.
         raise MatchError("not_found", "The resume or job was not found.")
-    with transaction.atomic():
-        # Locking the resume stops two simultaneous runs from both creating a row.
-        resume = (
-            Resume.objects.select_for_update().filter(pk=resume_id, user=user, is_deleted=False).first())
-        job = JobDescription.objects.filter(pk=job_id, user=user, is_deleted=False).first()
-        if resume is None or job is None:
-            raise MatchError("not_found", "The resume or job was not found.")
-        if resume.status == ParsingStatus.FAILED:
-            raise MatchError("resume_failed", "The resume could not be read, so it cannot be matched.")
-        if resume.status != ParsingStatus.COMPLETED or resume.embedding is None:
-            raise MatchError("resume_processing", "The resume is still being analyzed. Please try again shortly.")
-        if job_status(job) is JobStatus.FAILED:
-            raise MatchError("job_failed", "The job description could not be analyzed, so it cannot be matched.")
-        if job_status(job) is JobStatus.PENDING:
-            raise MatchError("job_processing", "The job is still being analyzed. Please try again shortly.")
-        return _to_report(_save(user, resume, job, _compare(resume, job)))
+    resume = Resume.objects.select_for_update().filter(pk=resume_id, user=user, is_deleted=False).first()
+    job = JobDescription.objects.filter(pk=job_id, user=user, is_deleted=False).first()
+    if resume is None or job is None:
+        raise MatchError("not_found", "The resume or job was not found.")
+    if resume.status == ParsingStatus.FAILED:
+        raise MatchError("resume_failed", "The resume could not be read, so it cannot be used.")
+    if resume.status != ParsingStatus.COMPLETED or resume.embedding is None:
+        raise MatchError("resume_processing", "The resume is still being analyzed. Please try again shortly.")
+    if job_status(job) is JobStatus.FAILED:
+        raise MatchError("job_failed", "The job description could not be analyzed, so it cannot be used.")
+    if job_status(job) is JobStatus.PENDING:
+        raise MatchError("job_processing", "The job is still being analyzed. Please try again shortly.")
+    return resume, job
 
 
 def get_match(user, resume_id, job_id) -> dict:
@@ -96,7 +103,8 @@ def _to_report(analysis: MatchAnalysis) -> dict:
     }
 
 
-def _compare(resume: Resume, job: JobDescription) -> dict:
+def compare(resume: Resume, job: JobDescription) -> dict:
+    """Work out the report without saving it."""
     wanted = job_requirements(job)
     held = {
         row.skill_id: row

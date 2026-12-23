@@ -4,7 +4,7 @@ import httpx
 import pytest
 from django.conf import settings
 
-from ai.llm.client import LLMError, OllamaClient
+from ai.llm.client import LLMError, LLMUnavailable, OllamaClient
 
 
 def client_for(handler):
@@ -40,8 +40,26 @@ def test_unreachable_server_raises_llm_error():
     def handler(request):
         raise httpx.ConnectError("refused")
 
-    with pytest.raises(LLMError):
+    with pytest.raises(LLMUnavailable):
         client_for(handler).generate("hi")
+
+
+def test_generate_json_sends_the_schema_and_returns_an_object():
+    def handler(request):
+        body = json.loads(request.content)
+        assert body["format"] == {"type": "object"}
+        assert body["options"]["num_ctx"] == 8192 and body["options"]["seed"] == 3
+        return httpx.Response(200, json={"message": {"content": '{"a": 1}'}})
+
+    assert client_for(handler).generate_json("hi", system="s", schema={"type": "object"}, seed=3) == {"a": 1}
+
+
+@pytest.mark.parametrize("content", ["not json", "[1]", '{"cut off'])
+def test_generate_json_refuses_other_replies(content):
+    client = client_for(lambda request: httpx.Response(200, json={"message": {"content": content}}))
+    with pytest.raises(LLMError) as error:
+        client.generate_json("hi", system="s", schema={})
+    assert not isinstance(error.value, LLMUnavailable)
 
 
 @pytest.mark.integration

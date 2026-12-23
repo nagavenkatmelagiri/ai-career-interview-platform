@@ -46,6 +46,23 @@ HNSW applies filters such as the owner after it picks candidates, so a filtered 
 
 Each resume and job pair has one `matching_matchanalysis` row, updated on every run. `hard_skill_score`, `experience_score` and `soft_skill_score` hold points and add up to `overall_score`. **`-1` means "not assessed"**, so leave those rows out of averages; the API shows it as `null`. `learning_roadmap` holds the gaps in priority order (`priorities`) and the rest of the report (`score_details`), which has no columns of its own.
 
+## Interviews
+
+An `interviews_interviewsession` row is `SCHEDULED` while its questions are written, then `IN_PROGRESS`, then `COMPLETED`. `detailed_report` holds the plan (topics and facts), the skill gaps at the start, and the state of the current attempt. `technical_score` is empty when nothing was scored, and `overall_score` always equals it.
+
+Each question is an `interviews_interviewturn` row:
+
+| Column | Content |
+|---|---|
+| `target_competency` | The topic |
+| `expected_rubric` | Kind of question and, for technical ones, the expected points |
+| `candidate_transcript` | The typed answer |
+| `feedback_json` | Covered points or tips, and the state of the current check |
+| `star_breakdown` | Quote for each part of a behavioural story |
+| `score` | Technical questions only |
+
+The columns for communication, technical depth, audio, duration and `feedback_summary` are not used.
+
 ## Migrations
 
 Django migrations own all application tables. The first `skills` migration also enables pgvector, so new and test databases work without manual setup. `database/schema.sql` only enables extensions when Docker creates a new volume.

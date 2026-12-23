@@ -1,9 +1,11 @@
 import type { ReactNode } from "react";
 import { useProfile } from "../api/account";
+import { useInterviews } from "../api/interviews";
 import { useJobs } from "../api/jobs";
 import { useMatches } from "../api/matches";
 import { useResumes } from "../api/resumes";
 import { CompareForm } from "../components/CompareForm";
+import { InterviewStatusText } from "../components/InterviewStatusText";
 import { Score } from "../components/Score";
 import { Card, EmptyState, ErrorState, Loading, PageHeader, StatusBadge, TextLink } from "../components/ui";
 import { formatDate } from "../utils/format";
@@ -22,6 +24,7 @@ export default function DashboardPage() {
   const resumes = useResumes(1, RECENT);
   const jobs = useJobs(1, RECENT);
   const matches = useMatches(1, RECENT);
+  const interviews = useInterviews(1, RECENT);
   const name = profile.data?.first_name;
 
   return (
@@ -33,6 +36,14 @@ export default function DashboardPage() {
             <Row key={match.analysis_id} detail={[match.company, formatDate(match.compared_at)].filter(Boolean).join(", ")}
               side={<Score value={match.overall_score} />}>
               <TextLink to={`/matches/${match.job_id}/${match.resume_id}`}>{match.job_title}</TextLink>
+            </Row>
+          ))}
+        </RecentCard>
+        <RecentCard title="Recent interviews" link="/interviews" query={interviews} empty="No interviews yet" help={<TextLink to="/interviews/new">Practise for a job</TextLink>}>
+          {interviews.data?.results.map((interview) => (
+            <Row key={interview.id} detail={[interview.company, formatDate(interview.created_at)].filter(Boolean).join(", ")}
+              side={<InterviewStatusText interview={interview} />}>
+              <TextLink to={`/interviews/${interview.id}`}>{interview.job_title}</TextLink>
             </Row>
           ))}
         </RecentCard>

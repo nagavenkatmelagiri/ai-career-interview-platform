@@ -10,6 +10,7 @@ const LINKS = [
   { to: "/jobs", label: "Jobs" },
   { to: "/matches", label: "Match history" },
   { to: "/gaps", label: "Skill gaps" },
+  { to: "/interviews", label: "Interviews" },
   { to: "/profile", label: "Profile" },
 ];
 

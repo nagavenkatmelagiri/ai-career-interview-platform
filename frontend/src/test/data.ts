@@ -1,5 +1,5 @@
 // Invented records for tests.
-import type { Job, JobDetail, MatchListItem, MatchReport, Resume, ResumeDetail, ScorePart } from "../api/types";
+import type { Interview, InterviewQuestion, Job, JobDetail, MatchListItem, MatchReport, Resume, ResumeDetail, ScorePart } from "../api/types";
 
 export const resume: Resume = {
   id: "r1", status: "COMPLETED", error: null, ready_to_match: true, file_name: "asha.pdf",
@@ -68,3 +68,19 @@ export function match(id: string, values: Partial<MatchListItem> = {}): MatchLis
 export const listGap = (options: string[], is_required: boolean, related_skills_held: string[] = []) => ({
   skill: options.join(" or "), options, category: "FRAMEWORK", is_required, related_skills_held,
 });
+
+export function question(values: Partial<InterviewQuestion> = {}): InterviewQuestion {
+  return {
+    number: 1, kind: "technical", topic: "Python", question: "What is a tuple?", status: "OPEN", error: null,
+    answer: null, points: null, star: null, tips: null, ...values,
+  };
+}
+
+export function interview(values: Partial<Interview> = {}): Interview {
+  return {
+    id: "i1", status: "IN_PROGRESS", error: null, interview_type: "MIXED", difficulty: "JUNIOR", resume_id: "r1",
+    resume_name: "asha.pdf", job_id: "j1", job_title: "Kite Developer", company: "Kite Co", question_count: 2,
+    answered_count: 0, technical_score: null, created_at: "2026-01-04T10:00:00Z", completed_at: null,
+    questions: [question()], report: null, ...values,
+  };
+}

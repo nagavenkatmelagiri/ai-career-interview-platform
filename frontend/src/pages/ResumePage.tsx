@@ -56,7 +56,7 @@ export default function ResumePage() {
           onConfirm={() => remove.mutate(resumeId, { onSuccess: () => navigate("/resumes") })}
         >
           <p>
-            The resume and its match reports will disappear from your account. This only hides them: the file and its data
+            The resume, its match reports and its interviews will disappear from your account. This only hides them: the file and its data
             are <strong>not erased</strong> from the server yet, and there is no undo.
           </p>
         </ConfirmDialog>

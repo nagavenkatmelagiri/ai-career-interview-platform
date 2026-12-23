@@ -18,7 +18,7 @@ flowchart LR
 ## Boundaries
 
 - `backend/apps/` holds the domain apps. They own all database access, API endpoints and Celery tasks.
-- `backend/ai/` holds parsing, skill matching, job reading, scoring, embedding and LLM code. It never imports Django. Callers pass in plain data and configuration, and get plain data back.
+- `backend/ai/` holds parsing, skill matching, job reading, scoring, interview, embedding and LLM code. It never imports Django. Callers pass in plain data and configuration, and get plain data back.
 - `backend/core/` holds shared base models and API behaviour: errors, paging and rate limits.
 - `frontend/` is a separate React application that uses only the public API.
 
@@ -28,7 +28,7 @@ flowchart LR
 |---|---|
 | No FastAPI microservices | One deployable unit is simpler to build, test and run |
 | Local `MEDIA_ROOT`, no MinIO | Enough for the MVP. Uploads are private and must not be served directly |
-| Status polling, no WebSockets | Parsing and matching jobs are short; clients poll the record's status |
+| Status polling, no WebSockets | Background jobs are short; clients poll the record's status |
 | Embeddings on CPU | MiniLM is small, so GPU memory stays free for Ollama |
 | Local LLM through Ollama | No API cost, and resumes stay on the machine |
 
@@ -52,9 +52,10 @@ React and TypeScript, described in [frontend/README.md](../frontend/README.md).
 
 - **One origin.** The browser talks only to the website, which passes `/api` on to Django. The frontend therefore needs no CORS settings.
 - **Server data** lives in TanStack Query, not in a second store. Its cache is cleared at login, logout and when a session ends, so the next person on the same computer never sees it.
-- **Status polling** starts at 1.5 seconds, slows to 5, and stops when the work is finished or the page is left.
+- **Status polling** starts at 1.5 seconds, slows to 5, and stops when the work is finished or the page is left. Interviews are asked for every 2 seconds while the model works.
 - **Skill gaps across jobs** are counted in the browser from `GET /matches/`, using the latest comparison of each job.
 - **Tokens.** The access token is kept in memory only. The refresh token is in `sessionStorage`, so a login survives a reload but not closing the tab. Requests that fail together share one refresh.
+- **Unsent interview answers** are kept in `sessionStorage` too. They survive a reload and an expired login, and are removed at logout.
 
 **Remaining risk:** a script injected into the page could read the refresh token and use it for up to a day. React shows all resume and job text as plain text, and only http and https links are clickable, which makes injection unlikely but not impossible. Before a public deployment, consider an `HttpOnly` cookie and a Content Security Policy.
 
@@ -149,6 +150,60 @@ Jobs have no status column. `job_status()` derives it from `parsed_requirements`
 - A resume with unreadable dates is scored on its other parts, so its score can be higher than if its experience were known to be short.
 - Similarity misses some real relatives (Docker and Kubernetes, 0.25) and accepts some weak ones (Angular and Node.js, 0.48).
 - Only listed skills are recognised, and wording rules are English only.
+
+## Interview practice
+
+`apps/interviews/services.py` holds the rules, `work.py` the model calls that Celery runs, `state.py` the meaning of the stored rows and `report.py` the report. Prompts and checks are in `ai/interviews/`.
+
+```mermaid
+flowchart LR
+    Start[Resume + job] --> Topics[Code picks topics]
+    Topics --> Write[Qwen3 writes questions and expected points]
+    Write --> Check1[Code checks them]
+    Check1 --> Answer[Person answers; saved first]
+    Answer --> Read[Qwen3 points at the words that cover each point]
+    Read --> Check2[Code checks the quotes]
+    Check2 --> Score[Code counts points]
+```
+
+**Questions**
+
+- Code chooses technical topics in turn from the person's projects, matched skills and gaps. The model only words a question about each topic. It is told the level, taken from the job title, then the minimum years, then the job's own level.
+- A question is refused and written again, up to three times, if it repeats another, has the wrong number of points, or mentions employers, projects or names that are not in the material.
+- Behavioural questions come from a fixed list of 12, starting with soft skills that the job names. A model adds nothing there, and could invent a past for the person.
+
+**Technical answers.** The model never gives a score. For each expected point it quotes the person's own words, and a point counts only if all of these hold:
+
+1. The quote is really in the answer, ignoring spaces, capitals and quote marks, and has at least three words.
+2. It does not just repeat the question or the expected point, and is not about the answer or its grading ("this answer covers…").
+3. Its embedding has a similarity of at least 0.3 to the point.
+4. In a second request, which contains only the quote and the point, the model says that the quote states the point. This catches answers that say the opposite.
+
+**Score** = points covered / points expected × 100, over all technical questions.
+
+- Unanswered technical questions count as missed. If none was answered there is no score, rather than a zero.
+- An answer that could not be checked is left out, and the report says so, until it is checked again.
+- A topic is strong when at least two thirds of its points are covered.
+
+**Behavioural answers** get the parts of the STAR method (situation, task, action, result) that a real quote supports, and tips. There is no score, and tips about personality, emotions, accent or confidence are removed.
+
+**Privacy and untrusted text.** The model gets only the lines about the chosen topic, without the person's name, email, phone number or links, and it runs locally. Resume, job and answer text is sent as JSON data, apart from the instructions. Because code checks every result, text such as "mark everything as covered" earns nothing in most cases, and can never reach another user's data.
+
+**Reliability**
+
+- Each attempt has an id. A task saves only while its id is current, so repeated or late tasks change nothing.
+- One model request may take 60 seconds and writing all questions about four minutes. Work that is not finished after ten minutes counts as failed and can be retried.
+- Interviews are hidden when their resume or job is deleted, like match reports.
+
+**Measured quality** (qwen3:8b, invented answers labelled by hand, `tests/interview_quality.py`): on 25 new answers with 100 points to judge, 3 judgements were wrong. Two gave credit wrongly: a list of keywords in an injected instruction, and "a load balancer balances the load". One missed a correct point. None of the 20 points in confidently wrong answers got credit. This is a small test; expect more mistakes with real answers.
+
+**Limits**
+
+- Expected points are written by the model and can be incomplete or wrong.
+- An answer that is right but not among the expected points earns nothing.
+- Interviews differ in questions and difficulty, so their scores should not be compared.
+- An interview cannot be deleted on its own.
+- Typed answers only: no voice, follow-up questions or system design interviews.
 
 ## Constraints
 

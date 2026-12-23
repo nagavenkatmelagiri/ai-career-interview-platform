@@ -1,8 +1,9 @@
+import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, type Page } from "@playwright/test";
-import { BACKEND } from "./backend";
+import { BACKEND, backendEnv, PYTHON } from "./backend";
 
 const fixtures = path.join(BACKEND, "tests/fixtures"); // Invented resumes and jobs.
 export const RESUME = path.join(fixtures, "resumes/single_column.pdf");
@@ -11,6 +12,15 @@ export const readJob = (name: string) => readFileSync(path.join(fixtures, `jobs/
 export interface Account {
   email: string;
   password: string;
+}
+
+/**
+ * Forget earlier logins. The tests log in more often than the 10 times a minute that one address may.
+ * This touches only the rate limit counters in the Redis database that belongs to these tests.
+ */
+export function clearRateLimits() {
+  const script = "import redis, sys; r = redis.Redis.from_url(sys.argv[1]); [r.delete(k) for k in r.scan_iter('careerai:*throttle_*')]";
+  execFileSync(PYTHON, ["-c", script, backendEnv.REDIS_URL]);
 }
 
 /** A new account for each run. cleanup.py recognises these addresses. */
@@ -55,6 +65,23 @@ export async function addJob(page: Page, title: string, company: string, text: s
   await page.getByRole("button", { name: "Add job" }).click();
   await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
   await expect(page.getByRole("heading", { name: "What this job asks for" })).toBeVisible({ timeout: 60_000 });
+}
+
+/** Start an interview for the newest resume and job, and wait for the local model to write the questions. */
+export async function startInterview(page: Page, type: "Mixed" | "Technical" | "Behavioural", count: number) {
+  await openPage(page, "Interviews");
+  await page.getByRole("link", { name: "New interview" }).click();
+  await page.getByRole("radio", { name: new RegExp(`^${type}`) }).check();
+  await page.getByLabel("Number of questions").selectOption(String(count));
+  await page.getByRole("button", { name: "Start interview" }).click();
+  await expect(page.getByRole("heading", { name: `Question 1 of ${count}` })).toBeVisible({ timeout: 120_000 });
+}
+
+/** Send an answer and wait until the local model has checked it. */
+export async function answerQuestion(page: Page, text: string) {
+  await page.getByLabel("Your answer").fill(text);
+  await page.getByRole("button", { name: "Send answer" }).click();
+  await expect(page.getByRole("heading", { name: /^You covered|^Parts of your story/ })).toBeVisible({ timeout: 90_000 });
 }
 
 /** From a job's page, compare it with the newest resume. */

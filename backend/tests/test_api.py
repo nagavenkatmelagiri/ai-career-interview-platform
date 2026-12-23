@@ -95,12 +95,13 @@ def test_everything_except_auth_needs_a_login():
     for path in _api_paths():
         if path.startswith("/api/v1/auth/"):
             continue
-        for name in ("resume_id", "job_id"):
+        for name in ("resume_id", "job_id", "interview_id"):
             path = path.replace(f"<uuid:{name}>", str(uuid.uuid4()))
+        path = path.replace("<int:number>", "1")
         for method in ("get", "post", "delete", "options"):
             assert getattr(APIClient(), method)(path).status_code == 401, (method, path)
         checked += 1
-    assert checked == 8
+    assert checked == 14
 
 
 def test_another_users_objects_do_not_exist(users, api, other_api):

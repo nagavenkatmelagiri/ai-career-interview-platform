@@ -3,6 +3,10 @@ import { Route, Routes } from "react-router";
 import { RequireLogin, RequireLogout } from "./auth/guards";
 import { Layout } from "./components/Layout";
 import DashboardPage from "./pages/DashboardPage";
+import InterviewPage from "./pages/InterviewPage";
+import InterviewReportPage from "./pages/InterviewReportPage";
+import InterviewsPage from "./pages/InterviewsPage";
+import InterviewStartPage from "./pages/InterviewStartPage";
 import JobPage from "./pages/JobPage";
 import JobsPage from "./pages/JobsPage";
 import LoginPage from "./pages/LoginPage";
@@ -34,6 +38,10 @@ export function App() {
           <Route path="/matches" element={<HistoryPage />} />
           <Route path="/matches/:jobId/:resumeId" element={<MatchPage />} />
           <Route path="/gaps" element={<GapsPage />} />
+          <Route path="/interviews" element={<InterviewsPage />} />
+          <Route path="/interviews/new" element={<InterviewStartPage />} />
+          <Route path="/interviews/:interviewId" element={<InterviewPage />} />
+          <Route path="/interviews/:interviewId/report" element={<InterviewReportPage />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
