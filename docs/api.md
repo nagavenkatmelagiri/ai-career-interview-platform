@@ -7,7 +7,7 @@ JSON API built with Django REST Framework. The full schema is at `/api/schema/` 
 - **Base URL:** `/api/v1`
 - **Login:** every endpoint needs `Authorization: Bearer <access token>`, except register, token and refresh. The schema and docs pages are also public.
 - **Content type:** `application/json`; resume uploads use `multipart/form-data`.
-- **Background work:** uploads and jobs return at once. Poll the `status/` endpoint every second or two until `ready_to_match` is `true` or `status` is `FAILED`.
+- **Background work:** uploads and jobs return at once. Poll the `status/` endpoint every second or two until `ready_to_match` is `true` or `status` is `FAILED`. Interviews are polled at their own address.
 - **Lists** are newest first: `{"count", "next", "previous", "results"}`, 20 per page. Use `?page=` and `?page_size=` (up to 100).
 - **Someone else's object** returns 404, the same as one that does not exist.
 
@@ -24,7 +24,7 @@ Use `code` in programs; `detail` is for people and its wording may change. Probl
 | 400 | Invalid input, or a file or job text that cannot be used |
 | 401 | Missing, expired or invalid token, a session ended by a password change, or a wrong email or password |
 | 404 | Not found, deleted, or belongs to someone else |
-| 409 | The resume or job is still processing or has failed, so it cannot be matched |
+| 409 | Not possible in the current state, such as matching a resume that is still processing |
 | 415 | Wrong content type |
 | 429 | Too many requests; see the `Retry-After` header |
 
@@ -39,6 +39,8 @@ Set in `DEFAULT_THROTTLE_RATES` in `config/settings.py`. Only POST counts, so po
 | Password changes | 10 per hour per user |
 | Resume uploads | 20 per hour per user |
 | Job submissions | 30 per hour per user |
+| Starting an interview, or retrying its questions | 10 per hour per user |
+| Interview answers and repeated checks | 60 per hour per user |
 
 Counters are kept in Redis. Behind a reverse proxy, set `NUM_PROXIES`; otherwise all visitors share the proxy's address and one limit.
 
@@ -65,6 +67,13 @@ Counters are kept in Redis. Behind a reverse proxy, set `NUM_PROXIES`; otherwise
 | `POST /jobs/{id}/match/{resume_id}/` | Compare, or refresh an earlier comparison |
 | `GET /jobs/{id}/match/{resume_id}/` | Read the last comparison |
 | `GET /matches/` | List your comparisons |
+| `GET /interviews/` | List interviews |
+| `POST /interviews/` | Start an interview |
+| `GET /interviews/{id}/` | Progress, feedback and report |
+| `POST /interviews/{id}/retry/` | Try writing the questions again |
+| `POST /interviews/{id}/questions/{number}/answer/` | Answer a question |
+| `POST /interviews/{id}/questions/{number}/retry/` | Check a saved answer again |
+| `POST /interviews/{id}/finish/` | Finish, also before the last question |
 
 ### Accounts
 
@@ -183,14 +192,58 @@ Any one of the `options` meets the requirement. `assumed_required` is true when 
 
 [Match scoring](architecture.md#match-scoring) explains how points are calculated.
 
+### Interviews
+
+`POST /interviews/` returns 201. `interview_type` is `TECHNICAL`, `BEHAVIORAL` or `MIXED` (default), and `question_count` is 3 to 8 (default 5). The resume and job must be ready to match.
+
+```json
+{"resume_id": "7f6fd0fb-…", "job_id": "10e250d2-…", "interview_type": "MIXED", "question_count": 5}
+```
+
+Every interview endpoint answers with the whole interview. Shortened example after one of three answers:
+
+```json
+{
+  "id": "5b0c3c1e-…", "status": "IN_PROGRESS", "error": null, "interview_type": "MIXED", "difficulty": "MID_LEVEL",
+  "job_title": "Backend Developer", "question_count": 3, "answered_count": 1, "technical_score": null,
+  "questions": [
+    {
+      "number": 1, "kind": "technical", "topic": "PostgreSQL", "question": "How does an index make a query faster?",
+      "status": "CHECKED", "error": null, "answer": "The database can jump to the rows, but inserts get slower.",
+      "points": [
+        {"point": "An index avoids scanning the whole table.", "covered": true, "quote": "The database can jump to the rows"},
+        {"point": "An index takes extra storage.", "covered": false, "quote": null}
+      ],
+      "star": null, "tips": null
+    },
+    {"number": 2, "kind": "technical", "topic": "Docker", "question": "…", "status": "OPEN", "answer": null, "points": null}
+  ],
+  "report": null
+}
+```
+
+- **Interview `status`:** `PREPARING` while questions are written, then `IN_PROGRESS`, then `COMPLETED`. `FAILED` means the questions could not be written; use `retry/`.
+- **Question `status`:** `OPEN`, `CHECKING`, `CHECKED`, `FAILED` (the answer is saved; use the question's `retry/`) or `NOT_ANSWERED`.
+- **Hidden parts:** later questions are not listed before the current one is answered. `points` stays `null` until an answer is checked, and for unanswered questions also after finishing.
+- **Answers** take `{"answer": "…"}`, up to 3,000 characters, in order. They cannot be changed.
+- **Behavioural questions** have `star` (one entry each for `situation`, `task`, `action` and `result`, with a `quote` or `null`) and `tips`. They never have a score.
+- **Repeating a request is safe.** The same answer sent twice is saved and checked once. The same start sent twice while questions are being written returns the same interview.
+- **Codes:** `empty_answer` and `too_long` (400); `not_found` (404); `no_technical_topics`, `not_ready`, `not_current`, `already_answered`, `interview_finished` and the matching codes above (409). `error` holds `model_unavailable`, `model_failed`, `queue_unavailable`, `stalled` or `internal_error`.
+
+`report` appears once the interview is `COMPLETED`:
+
+```json
+{
+  "is_final": true, "technical_score": 44.44,
+  "calculation": "3/3 + 1/3 + 0/3 = 4 of 9 expected points. 4 ÷ 9 × 100 = 44.44",
+  "notes": [], "strong_areas": ["PostgreSQL"], "weak_areas": ["Docker", "Redis"],
+  "missed_points": [{"topic": "Docker", "points": ["An image is a read-only template."]}],
+  "skill_gaps": [{"skill": "Kubernetes", "is_required": false}]
+}
+```
+
+A `null` score means "not scored", never zero. `is_final` is false while an answer is unchecked. [Interview practice](architecture.md#interview-practice) explains the score.
+
 ### Deleting
 
-`DELETE` returns 204 and hides the item from lists, details, search and matching. **It does not erase anything:** the database row and the uploaded resume file stay on the server, and there is no restore endpoint. Permanent erasure of personal data must be decided before a public deployment.
-
-## Planned: mock interviews
-
-Not built yet:
-
-- `POST /interviews/`: start an interview from a job and resume
-- `GET /interviews/{id}/`: session state and history
-- `POST /interviews/{id}/turn/`: submit an answer
+`DELETE` returns 204 and hides the item from lists, details, search and matching, together with its comparisons and interviews. **It does not erase anything:** the database row and the uploaded resume file stay on the server, and there is no restore endpoint. Permanent erasure of personal data must be decided before a public deployment.

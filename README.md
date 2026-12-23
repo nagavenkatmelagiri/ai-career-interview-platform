@@ -1,8 +1,8 @@
 # AI Career & Interview Intelligence Platform
 
-A platform that analyzes resumes, compares them with job descriptions, identifies skill gaps and runs AI-assisted mock interviews. AI models run locally.
+A platform that analyzes resumes, compares them with job descriptions, identifies skill gaps and runs practice interviews. AI models run locally.
 
-**Status:** environment, resume parsing (PDF and DOCX), skill matching, semantic search, job analysis, match scoring, the REST API and the website are complete. Interview practice is not implemented yet.
+**Status:** environment, resume parsing (PDF and DOCX), skill matching, semantic search, job analysis, match scoring, interview practice, the REST API and the website are complete. It is not deployed yet.
 
 ## Stack
 
@@ -66,6 +66,9 @@ Open `http://localhost:5173`. API docs are at `http://127.0.0.1:8000/api/docs/`.
 3. **Resumes:** upload your PDF or DOCX. The first run is slower while the model loads. If it stays "Waiting", check that the worker is running.
 4. **Jobs:** paste a job description.
 5. On the job's page, click **Compare** to read the score, matched skills and gaps.
+6. **Interviews:** start an interview for that resume and job. This needs Ollama to be running.
+
+After updating the code, restart the worker: unlike the server and website, it does not reload by itself.
 
 Press Ctrl+C in each terminal to stop. Your resume is stored in `backend/media/`, which git ignores, and deleting it on the website does not remove the file.
 
@@ -97,7 +100,13 @@ venv\Scripts\python -m pytest
 venv\Scripts\python -m pytest -m "not integration"   # needs PostgreSQL only
 ```
 
-The first run downloads the embedding model. Frontend tests are described in [frontend/README.md](frontend/README.md#tests).
+The first run downloads the embedding model. To measure how well the local model checks invented interview answers:
+
+```powershell
+venv\Scripts\python -m tests.interview_quality held_out
+```
+
+ Frontend tests are described in [frontend/README.md](frontend/README.md#tests).
 
 ## Documentation
 

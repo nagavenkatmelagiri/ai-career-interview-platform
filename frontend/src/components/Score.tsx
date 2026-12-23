@@ -1,9 +1,15 @@
 import type { Points } from "../api/types";
 
+interface ScoreProps {
+  value: Points;
+  large?: boolean;
+  missing?: string;
+}
+
 /** Shows a score as a number out of 100. A missing score is words, never a zero. */
-export function Score({ value, large = false }: { value: Points; large?: boolean }) {
+export function Score({ value, large = false, missing = "Not assessed" }: ScoreProps) {
   if (value === null) {
-    return <span className={large ? "text-xl font-semibold text-slate-600" : "text-sm text-slate-600"}>Not assessed</span>;
+    return <span className={large ? "text-xl font-semibold text-slate-600" : "text-sm text-slate-600"}>{missing}</span>;
   }
   return (
     <span className="whitespace-nowrap">

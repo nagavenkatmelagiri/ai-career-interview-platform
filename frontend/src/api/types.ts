@@ -202,3 +202,73 @@ export interface MatchListItem {
   parts: ScoreParts;
   gaps: MatchListGap[];
 }
+
+export type InterviewType = "TECHNICAL" | "BEHAVIORAL" | "MIXED";
+export type InterviewStatus = "PREPARING" | "FAILED" | "IN_PROGRESS" | "COMPLETED";
+export type QuestionStatus = "OPEN" | "CHECKING" | "CHECKED" | "FAILED" | "NOT_ANSWERED";
+
+export interface NewInterview {
+  resume_id: string;
+  job_id: string;
+  interview_type: InterviewType;
+  question_count: number;
+}
+
+export interface InterviewListItem {
+  id: string;
+  status: InterviewStatus;
+  error: { code: string; message: string } | null;
+  interview_type: InterviewType;
+  difficulty: ExperienceLevel;
+  resume_id: string;
+  resume_name: string;
+  job_id: string;
+  job_title: string;
+  company: string | null;
+  question_count: number;
+  answered_count: number;
+  technical_score: Points; // null means "not scored"
+  created_at: string;
+  completed_at: string | null;
+}
+
+export interface PointResult {
+  point: string;
+  covered: boolean;
+  quote: string | null;
+}
+
+export interface StarPart {
+  part: "situation" | "task" | "action" | "result";
+  quote: string | null;
+}
+
+export interface InterviewQuestion {
+  number: number;
+  kind: "technical" | "behavioural";
+  topic: string;
+  question: string;
+  status: QuestionStatus;
+  error: { code: string; message: string } | null;
+  answer: string | null;
+  // These stay null until the answer is checked.
+  points: PointResult[] | null;
+  star: StarPart[] | null;
+  tips: string[] | null;
+}
+
+export interface InterviewReport {
+  is_final: boolean;
+  technical_score: Points;
+  calculation: string | null;
+  notes: string[];
+  strong_areas: string[];
+  weak_areas: string[];
+  missed_points: { topic: string; points: string[] }[];
+  skill_gaps: { skill: string; is_required: boolean }[];
+}
+
+export interface Interview extends InterviewListItem {
+  questions: InterviewQuestion[];
+  report: InterviewReport | null;
+}

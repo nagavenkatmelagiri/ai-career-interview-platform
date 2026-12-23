@@ -73,7 +73,7 @@ export default function JobPage() {
           onConfirm={() => remove.mutate(jobId, { onSuccess: () => navigate("/jobs") })}
         >
           <p>
-            The job and its match reports will disappear from your account. This only hides them: the data is{" "}
+            The job, its match reports and its interviews will disappear from your account. This only hides them: the data is{" "}
             <strong>not erased</strong> from the server yet, and there is no undo.
           </p>
         </ConfirmDialog>

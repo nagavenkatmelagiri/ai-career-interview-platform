@@ -1,7 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
-import { addJob, compare, logIn, newAccount, openPage, readJob, register, uploadResume } from "./helpers";
+import { addJob, clearRateLimits, compare, logIn, newAccount, openPage, readJob, register, uploadResume } from "./helpers";
 
-const PAGES = ["Dashboard", "Resumes", "Jobs", "Match history", "Skill gaps", "Profile"];
+test.beforeEach(clearRateLimits);
+
+const PAGES = ["Dashboard", "Resumes", "Jobs", "Match history", "Skill gaps", "Interviews", "Profile"];
 
 /** Collect problems that a person would not notice on the screen. */
 function watchConsole(page: Page): string[] {
@@ -50,6 +52,8 @@ test("from registration to a match report, and nobody else can see it", async ({
     await expect(page.locator("main [role=status]", { hasText: "Loading" })).toHaveCount(0);
     expect(await isTooWide(page), `${name} is too wide for a phone`).toBe(false);
   }
+  await page.setViewportSize({ width: 1024, height: 768 }); // The narrowest size with the full menu.
+  expect(await isTooWide(page)).toBe(false);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.getByRole("button", { name: "Log out" }).click();
   await expect(page.getByRole("heading", { name: "Log in" })).toBeVisible();

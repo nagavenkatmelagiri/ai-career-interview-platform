@@ -15,6 +15,7 @@ const lists = {
   "GET /resumes/": () => page([resume]),
   "GET /jobs/": () => page([job]),
   "GET /matches/": () => page([]),
+  "GET /interviews/": () => page([]),
 };
 const resumeRoutes = {
   "GET /resumes/r1/status/": () => ({ data: resume }),

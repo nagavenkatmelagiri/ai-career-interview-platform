@@ -120,6 +120,8 @@ REST_FRAMEWORK = {
         'password_change': '10/hour',
         'resume_upload': '20/hour',
         'job_submit': '30/hour',
+        'interview_start': '10/hour',
+        'interview_answer': '60/hour',
     },
     # Number of trusted proxies in front of Django. With 0, the X-Forwarded-For header is
     # ignored, so a client cannot avoid the limits by inventing addresses.
@@ -135,13 +137,18 @@ SIMPLE_JWT = {
 
 SPECTACULAR_SETTINGS = {
     'TITLE': 'AI Career & Interview Platform API',
-    'DESCRIPTION': 'Resume parsing, job analysis and match scoring.',
+    'DESCRIPTION': 'Resume parsing, job analysis, match scoring and interview practice.',
     'VERSION': '1.0.0',
     'SERVE_INCLUDE_SCHEMA': False,
     'COMPONENT_SPLIT_REQUEST': True,  # Needed for file upload in Swagger UI.
     'ENUM_NAME_OVERRIDES': {
         'ResumeStatusEnum': 'apps.resumes.models.ParsingStatus',
         'JobStatusEnum': ['PENDING', 'COMPLETED', 'FAILED'],
+        'ExperienceLevelEnum': 'apps.jobs.models.InterviewDifficulty',
+        'InterviewTypeEnum': 'apps.interviews.models.InterviewType',
+        'InterviewTypeChoiceEnum': ['TECHNICAL', 'BEHAVIORAL', 'MIXED'],
+        'InterviewStateEnum': 'apps.interviews.state.InterviewState',
+        'QuestionStateEnum': 'apps.interviews.state.QuestionState',
     },
     'SWAGGER_UI_SETTINGS': {'persistAuthorization': True},
 }

@@ -23,11 +23,11 @@ src/
     client.ts         Axios, tokens and the shared refresh
     errors.ts         Turns any failure into one ApiError
     polling.ts        When to ask for a status again
-    account.ts, resumes.ts, jobs.ts, matches.ts   Hooks used by the pages
+    account.ts, resumes.ts, jobs.ts, matches.ts, interviews.ts   Hooks used by the pages
   auth/               Login state, token storage and protected routes
   components/         Reusable parts: layout, buttons, fields, dialog, charts
   pages/              One file for each page
-  utils/              Validation, formatting and gap counting
+  utils/              Validation, formatting, gap counting and unsent answers
   test/               Test set-up, a pretend API and invented records
 e2e/                  Browser tests against the real backend
 ```
@@ -69,7 +69,7 @@ npm run build
 npm run test:e2e
 ```
 
-`npm test` uses a pretend API. `npm run test:e2e` needs Google Chrome and the Docker containers. It starts its own server, worker and website on other ports, uses a separate Redis database and upload folder, and removes its test accounts afterwards. If it is stopped halfway, the next run removes them.
+`npm test` uses a pretend API. `npm run test:e2e` needs Google Chrome, the Docker containers and Ollama with `qwen3:8b`. It starts its own server, worker and website on other ports, uses a separate Redis database and upload folder, and removes its test accounts afterwards. If it is stopped halfway, the next run removes them.
 
 To take pictures of every page with invented data:
 
@@ -82,4 +82,5 @@ $env:SCREENSHOT_DIR = "C:\path\to\folder"; npm run test:e2e -- -g screenshots; R
 - The choice lists for comparing show the newest 100 resumes and jobs.
 - Logging in and refreshing share one limit of 10 a minute, and each page reload refreshes once. After too many quick reloads the site asks you to wait; you stay logged in.
 - Jobs cannot be edited. Delete the job and add it again.
+- An interview cannot be deleted on its own; delete its resume or job.
 - The website is in English only.

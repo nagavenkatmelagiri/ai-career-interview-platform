@@ -1,4 +1,4 @@
-import type { ExperienceLevel, Points } from "../api/types";
+import type { ExperienceLevel, InterviewType, Points } from "../api/types";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 const dateTimeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -39,6 +39,12 @@ const CATEGORY_NAMES: Record<string, string> = {
 };
 
 export const categoryName = (category: string) => CATEGORY_NAMES[category] ?? category;
+
+export const INTERVIEW_TYPES: Record<InterviewType, string> = {
+  MIXED: "Mixed",
+  TECHNICAL: "Technical",
+  BEHAVIORAL: "Behavioural",
+};
 
 export const EXPERIENCE_LEVELS: Record<ExperienceLevel, string> = {
   INTERN: "Intern",
