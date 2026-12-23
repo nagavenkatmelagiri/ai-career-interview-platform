@@ -96,6 +96,17 @@ Names are optional and other fields are ignored. Emails are stored in lower case
 {"skill": "Docker", "category": "DEVOPS_TOOL", "source": "Deployed with Docker on AWS", "years_of_experience": null, "proficiency_level": null}
 ```
 
+Each project in `parsed_data` looks like this. Links are kept as written; `link_labels` holds link text whose address is not shown, such as "Code":
+
+```json
+{
+  "name": "Kite Shop", "status": "In Development", "links": ["kites.example.com"], "link_labels": ["Code"],
+  "technologies": ["React", "Django"], "description": ["Built a shop for kites."]
+}
+```
+
+`parsed_data` also has `coursework` and `coding_practice` lists. Resumes parsed before these fields existed (`schema_version` 1) do not have them; upload the file again to get them.
+
 The uploaded file itself cannot be downloaded.
 
 ### Jobs

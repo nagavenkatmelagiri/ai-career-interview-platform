@@ -71,6 +71,12 @@ def test_saves_skills_with_evidence_and_an_embedding(make_resume, embedded):
     assert "example.com" not in embedded[0] and "Sharma" not in embedded[0]
 
 
+def test_coursework_is_not_a_skill_but_coding_practice_is(make_resume):
+    resume = make_resume(sections={"coursework": "Kubernetes, Docker", "coding_practice": "Weekly Python puzzles"})
+    analyze_resume(resume.pk)
+    assert found(resume) == {"Python"}
+
+
 def test_repeat_run_keeps_rows_and_edits(make_resume):
     resume = make_resume()
     analyze_resume(resume.pk)

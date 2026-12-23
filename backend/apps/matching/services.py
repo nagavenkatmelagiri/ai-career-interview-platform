@@ -90,7 +90,11 @@ def _compare(resume: Resume, job: JobDescription) -> dict:
         .select_related("skill")
     }
     # Zero months means no dated work was found, which does not prove a lack of experience.
-    months = (resume.parsed_json or {}).get("total_experience_months") or None
+    parsed = resume.parsed_json or {}
+    months = parsed.get("total_experience_months") or None
+    # With no headings at all, the parser cannot tell whether experience is listed.
+    sections = set(parsed.get("sections", {}))
+    listed = "experience" in sections or sections <= {"header"}
     score = score_match(
         [
             JobSkillInput(
@@ -100,6 +104,7 @@ def _compare(resume: Resume, job: JobDescription) -> dict:
         {str(skill_id) for skill_id in held},
         job.min_years_experience,
         months,
+        listed,
     )
 
     matched, related, missing = [], [], []
@@ -139,7 +144,7 @@ def _compare(resume: Resume, job: JobDescription) -> dict:
             "value": _similarity(resume.embedding, job.embedding),
             "note": "Overall similarity of the two texts, from 0 to 1. It does not affect the score.",
         },
-        "notes": _notes(score, months, job, any(row.minimum_years for item in wanted for row in item.rows)),
+        "notes": _notes(score, months, listed, job, any(row.minimum_years for item in wanted for row in item.rows)),
     }
 
 
@@ -166,11 +171,16 @@ def _similarity(first, second) -> float | None:
     return round(sum(float(a) * float(b) for a, b in zip(first, second, strict=True)), 3)
 
 
-def _notes(score: Score, months: int | None, job: JobDescription, has_skill_years: bool) -> list[str]:
+def _notes(
+    score: Score, months: int | None, listed: bool, job: JobDescription, has_skill_years: bool
+) -> list[str]:
     notes = []
     if score.overall is None:
         notes.append("No score: no technical skills were recognised in the job, so a number would mislead.")
-    if months is None:
+    if months is None and not listed:
+        if job.min_years_experience and score.overall is not None:
+            notes.append("No work experience section was found in the resume, so experience counts as zero.")
+    elif months is None:
         notes.append(
             "The resume's total experience could not be read. This is not treated as zero experience."
             + (" The score covers the other parts only." if job.min_years_experience and score.overall is not None

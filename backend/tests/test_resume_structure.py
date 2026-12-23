@@ -116,6 +116,111 @@ def test_bulleted_experience_and_projects():
     assert result["projects"][0]["description"] == ["Built sockets"]
 
 
+PROJECTS = """PROJECTS
+PlantPal - Indoor Garden Tracker plantpal-web.example.app - Code
+Svelte, Flask, SQLite, Docker
+• Built a site that reminds 200 people to water their plants.
+• Designed the watering planner with separate services for the reminders, the photographs and the
+weather forecasts.
+Distributed Kite Simulator In Development
+Rust, Redis, Docker
+• Developing a simulator that runs across several computers.
+AI-Assisted Recipe Scaler In Progress
+Python, NumPy
+• Implemented unit conversion for metric and imperial quantities in more than forty different recipe
+collections.
+Automated Chess Clock
+Go, gRPC
+• Trained on nothing at all"""
+
+
+def test_projects_with_technologies_status_and_links():
+    projects = structure(PROJECTS)["projects"]
+    assert [(p["name"], p["technologies"], p["status"], p["links"], p["link_labels"]) for p in projects] == [
+        ("PlantPal - Indoor Garden Tracker", ["Svelte", "Flask", "SQLite", "Docker"], None,
+         ["plantpal-web.example.app"], ["Code"]),
+        ("Distributed Kite Simulator", ["Rust", "Redis", "Docker"], "In Development", [], []),
+        ("AI-Assisted Recipe Scaler", ["Python", "NumPy"], "In Progress", [], []),
+        ("Automated Chess Clock", ["Go", "gRPC"], None, [], []),
+    ]
+    assert [len(p["description"]) for p in projects] == [2, 1, 1, 1]
+    assert projects[0]["description"][1].endswith("and the weather forecasts.")
+
+
+@pytest.mark.parametrize(
+    "title, name, status, links, labels",
+    [
+        ("Kite Shop | https://kites.example.com/shop | GitHub", "Kite Shop", None,
+         ["https://kites.example.com/shop"], ["GitHub"]),
+        ("Kite Shop (Live Demo) (Ongoing)", "Kite Shop", "Ongoing", [], ["Live Demo"]),
+        ("Kite Shop kites.com", "Kite Shop", None, ["kites.com"], []),
+        # Parts of a real name stay in it.
+        ("QR Code", "QR Code", None, [], []),
+        ("Chat with socket.io", "Chat with socket.io", None, [], []),
+        ("Portfolio in Next.js", "Portfolio in Next.js", None, [], []),
+        ("Tic-Tac-Toe", "Tic-Tac-Toe", None, [], []),
+        ("In Development", "In Development", None, [], []),
+    ],
+)
+def test_project_titles(title, name, status, links, labels):
+    [project] = structure(f"PROJECTS\n{title}\n• Did things")["projects"]
+    assert (project["name"], project["status"], project["links"], project["link_labels"]) == (
+        name, status, links, labels)
+
+
+def test_wrapped_descriptions_are_not_projects():
+    [project] = structure(
+        "PROJECTS\nKite Shop\n"
+        "• Improved the checkout for customers in many different countries, which was first\n"
+        "Tested with\nPython, Docker\n• Wrote tests")["projects"][:1]
+    assert project["name"] == "Kite Shop"
+    assert "Tested with" in " ".join(project["description"])
+
+
+def test_labelled_technologies():
+    [first, second] = structure(
+        "PROJECTS\nKite Shop\nTech Stack: Go, Redis,\nDocker\n• Sold kites\n"
+        "Kite Blog\n• Wrote posts\n• Tools: Hugo")["projects"]
+    assert (first["technologies"], first["description"]) == (["Go", "Redis", "Docker"], ["Sold kites"])
+    assert (second["technologies"], second["description"]) == (["Hugo"], ["Wrote posts"])
+
+
+def test_a_subtitle_is_not_a_technology_list():
+    [project] = [p for p in structure(
+        "PROJECTS\nKite Shop\nTeam Lead, Pune\n• Sold kites")["projects"] if p["technologies"]] or [None]
+    assert project is None
+
+
+def test_coursework_and_coding_practice_have_their_own_sections():
+    result = structure(
+        "CERTIFICATIONS\n• Kite Safety Level 1\nCODING PRACTICE\nExampleJudge\n• Solve puzzles weekly\n"
+        "EDUCATION\nB.Tech in Kite Design 2020 - 2024\nExample University\nRelevant Coursework\n"
+        "Aerodynamics, Knots, Weather, Fabric Science, Colour Theory, History of Flight, Wind\n"
+        "Tunnels, Statistics\nIntermediate, Example Junior College, 2020 - 91%")
+    assert result["certifications"] == ["Kite Safety Level 1"]
+    assert result["coding_practice"] == ["ExampleJudge", "Solve puzzles weekly"]
+    assert result["coursework"][-2:] == ["Wind Tunnels", "Statistics"]
+    # A school listed after the coursework still belongs to education.
+    assert [(e["degree"], e["end"]) for e in result["education"]] == [
+        ("B.Tech in Kite Design", "2024"), ("Intermediate", "2020")]
+    assert structure("SKILLS\nPython\nCompetitive Programming\nGit")["skills"] == [
+        "Python", "Competitive Programming", "Git"]
+
+
+@pytest.mark.parametrize("text, warning", [
+    ("Asha Rao\nSkills\nPython", "experience_section_not_found"),
+    ("Asha Rao\nExperience\nKite tester", "experience_dates_not_found"),
+    ("Asha Rao\nJust some text", "no_sections_found"),
+])
+def test_missing_experience_is_told_apart_from_unreadable(text, warning):
+    document = docx.Document()
+    for line in text.split("\n") + ["Some more words so that the document is long enough to be read."]:
+        document.add_paragraph(line)
+    buffer = io.BytesIO()
+    document.save(buffer)
+    assert parse_resume(buffer.getvalue(), TODAY).data["warnings"] == [warning]
+
+
 def test_missing_information_is_empty_not_invented():
     result = structure("Some text without any structure\nand no contact details")
     assert result["contact"]["name"] is None and result["contact"]["email"] is None
@@ -144,7 +249,8 @@ def test_skill_separators():
         "AWS (EC2, S3)", "Azure", "GCP", "C++", "Broken (list", "Go"]
 
 
-@pytest.mark.parametrize("text", ["•", "(,", "a", "a.", "1 ", "a@", "jan ", "Jan 2020 - Mar 2020\n"])
+@pytest.mark.parametrize("text", ["•", "(,", "a", "a.", "1 ", "a@", "jan ", "Jan 2020 - Mar 2020\n",
+                                  "App - Code\n", "a.b", "Go, ", "Automated App\nGo, C\n"])
 @pytest.mark.parametrize("heading", ["", "SKILLS\n", "EXPERIENCE\n", "EDUCATION\n", "PROJECTS\n"])
 def test_hostile_text_is_parsed_quickly(heading, text):
     started = time.perf_counter()

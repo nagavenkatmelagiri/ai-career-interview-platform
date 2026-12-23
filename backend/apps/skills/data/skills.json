@@ -223,5 +223,15 @@
   {"name": "Adaptability", "category": "SOFT_SKILL", "aliases": []},
   {"name": "Stakeholder Management", "category": "SOFT_SKILL", "aliases": []},
   {"name": "Presentation Skills", "category": "SOFT_SKILL", "aliases": ["Public Speaking"]},
-  {"name": "Attention to Detail", "category": "SOFT_SKILL", "aliases": []}
+  {"name": "Attention to Detail", "category": "SOFT_SKILL", "aliases": []},
+  {"name": "Convolutional Neural Networks", "category": "DATA_SCIENCE_AI", "aliases": ["CNNs", "CNN", "Convolutional Neural Network"], "ambiguous": ["CNN"]},
+  {"name": "Recommendation Systems", "category": "DATA_SCIENCE_AI", "aliases": ["Recommendation System", "Recommender Systems", "Recommender System", "Recommendation Engine", "Recommendation Engines"]},
+  {"name": "Collaborative Filtering", "category": "DATA_SCIENCE_AI", "aliases": []},
+  {"name": "Singular Value Decomposition", "category": "DATA_SCIENCE_AI", "aliases": ["SVD"]},
+  {"name": "TF-IDF", "category": "DATA_SCIENCE_AI", "aliases": ["TFIDF", "Term Frequency-Inverse Document Frequency"]},
+  {"name": "Database Management Systems", "category": "DATABASE", "aliases": ["DBMS", "Database Management System"]},
+  {"name": "Operating Systems", "category": "ARCHITECTURE", "aliases": ["Operating System Concepts"]},
+  {"name": "Computer Architecture", "category": "ARCHITECTURE", "aliases": ["Computer Organization", "Computer Organization and Architecture"]},
+  {"name": "Robotic Process Automation", "category": "METHODOLOGY", "aliases": ["RPA"]},
+  {"name": "Automation Anywhere", "category": "DEVOPS_TOOL", "aliases": []}
 ]

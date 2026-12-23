@@ -21,6 +21,10 @@ _ALIASES = {
                 "project experience, projects undertaken, major projects",
     "certifications": "certifications, certificates, licenses and certifications, certifications and courses, "
                       "courses, courses and certifications, training, certifications and training",
+    "coursework": "coursework, relevant coursework, key coursework, academic coursework, selected coursework, "
+                  "relevant courses",
+    "coding_practice": "coding practice, coding profiles, coding platforms, competitive programming, "
+                       "competitive coding, coding practice and profiles, problem solving practice",
     "achievements": "achievements, awards, honors, honours, accomplishments, awards and achievements, "
                     "achievements and awards, honors and awards, awards and honors, key achievements",
     "publications": "publications, research, research publications, papers",
@@ -39,6 +43,11 @@ def _key(text: str) -> str:
     return re.sub(r"[^a-z]", "", text.lower().replace("&", "and"))
 
 
+# Coursework is often a block inside education, with an earlier school after it.
+_EDUCATION_LINE = re.compile(
+    r"\b(?:19|20)\d{2}\b|\b(?:university|college|institute|school|bachelor|master|diploma|intermediate|b\.?\s?tech)\b",
+    re.IGNORECASE)
+
 _SECTION_BY_KEY = {_key(a): name for name, aliases in _ALIASES.items() for a in aliases.split(",")}
 
 
@@ -48,6 +57,8 @@ def match_heading(line: str, current: str) -> tuple[str, str] | None:
         return None
     if len(line) <= 60 and not line.endswith((".", ",")):
         section = _SECTION_BY_KEY.get(_key(line))
+        if section == "coding_practice" and current == "skills" and not line.isupper():
+            return None  # "Competitive Programming" can be an item in a skills list.
         if section and not re.search(r"\d", line):
             return section, ""
 
@@ -64,14 +75,16 @@ def match_heading(line: str, current: str) -> tuple[str, str] | None:
 def split_sections(text: str) -> dict[str, list[str]]:
     """Map section names to their lines. Text before the first heading is the header."""
     sections: dict[str, list[str]] = {HEADER: []}
-    current = HEADER
+    current = previous = HEADER
     for line in text.split("\n"):
         heading = match_heading(line, current) if line else None
         if heading:
-            current, rest = heading
+            previous, (current, rest) = current, heading
             sections.setdefault(current, [])
             if rest:
                 sections[current].append(rest)
         elif line:
+            if current == "coursework" and previous == "education" and _EDUCATION_LINE.search(line):
+                current = "education"
             sections[current].append(line)
     return sections
