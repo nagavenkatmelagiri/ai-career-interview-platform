@@ -1,46 +1,76 @@
 # AI Career & Interview Intelligence Platform
 
-![Status](https://img.shields.io/badge/Status-Architecture_Phase-blue)
-![Frontend](https://img.shields.io/badge/Frontend-React%20%7C%20Next.js-61DAFB)
-![Backend](https://img.shields.io/badge/Backend-Django%20%7C%20DRF-092E20)
-![AI Services](https://img.shields.io/badge/AI_Services-FastAPI%20%7C%20Python-009688)
-![Database](https://img.shields.io/badge/Database-PostgreSQL%20%7C%20pgvector-336791)
-![LLM](https://img.shields.io/badge/LLM-Gemini%201.5-FF6F00)
+A platform that analyzes resumes, compares them with job descriptions, identifies skill gaps and runs AI-assisted mock interviews. AI models run locally.
 
-A portfolio-quality AI platform designed to analyze resumes, compare against job descriptions, identify skill gaps, and provide an interactive AI-powered mock interview system.
+**Status:** environment, foundations and resume parsing (PDF and DOCX) are complete. Skill matching, job analysis, domain APIs and the frontend are not implemented yet.
 
-## Project Structure
+## Stack
+
+- **Backend:** Django 5.2 LTS, Django REST Framework, Celery
+- **Data:** PostgreSQL 16 with pgvector, Redis
+- **AI:** sentence-transformers (all-MiniLM-L6-v2), spaCy, Ollama with Qwen3
+- **Frontend (planned):** React
+
+## Structure
 
 ```text
-ai-career-interview-platform/
-│
-├── frontend/             # React/Next.js UI
-├── backend/              # Core Django API Gateway
-├── ai-services/          # Python/FastAPI AI Microservices
-│   ├── resume-service/   # Document Parsing & Analysis
-│   ├── nlp-service/      # Embedding generation & RAG
-│   └── interview-service/# Voice Processing & Chat
-├── database/             # Schema definitions and migrations
-├── docs/                 # Architectural documentation
-├── docker/               # Dockerfiles for all services
-├── docker-compose.yml    # Unified local deployment
-└── README.md
+backend/
+  config/        Settings, URLs, Celery app
+  apps/          Django apps; these own all database access
+  ai/            Framework-independent AI code; never imports Django
+  core/          Shared base models
+  tests/
+database/        Extension setup for a new PostgreSQL volume
+docs/            Architecture, database and API documentation
 ```
+
+`ai-services/` and `docker/` are leftovers from an earlier microservice design and are not used.
+
+## Development setup (Windows PowerShell)
+
+Requires Python 3.13, Docker Desktop and [Ollama](https://ollama.com). PostgreSQL uses host port **5433** so it can run beside a native installation on 5432.
+
+```powershell
+docker compose up -d
+ollama pull qwen3:8b
+
+cd backend
+python -m venv venv
+venv\Scripts\python -m pip install -r requirements/dev.txt
+Copy-Item .env.example .env   # then fill in SECRET_KEY and the database password
+venv\Scripts\python manage.py migrate
+venv\Scripts\python manage.py runserver
+```
+
+Run a Celery worker in a second terminal, from `backend/`. Windows does not support Celery's default prefork pool:
+
+```powershell
+venv\Scripts\python -m celery -A config worker --pool=solo -l info
+```
+
+API docs are at `http://127.0.0.1:8000/api/docs/`.
+
+## Try the resume parser
+
+From `backend/`. This prints the result and stores nothing:
+
+```powershell
+venv\Scripts\python -m ai.parsing C:\path\to\resume.pdf
+```
+
+## Tests
+
+From `backend/`, with Docker and Ollama running:
+
+```powershell
+venv\Scripts\python -m pytest
+venv\Scripts\python -m pytest -m "not integration"   # needs PostgreSQL only
+```
+
+The first run downloads the embedding model.
 
 ## Documentation
 
-Comprehensive architecture documentation is maintained in the `docs/` directory:
-
-1. [Architecture Overview](docs/architecture.md) - C4 Models, Tech Stack, and Sequence Diagrams
-2. [REST APIs](docs/api.md) - API specifications and communication protocols
-3. [Database Schema](docs/database.md) - Entity definitions and Vector storage strategy
-
-## Development Setup
-
-*Note: Application code is currently pending implementation.*
-
-Once implemented, the full stack can be started via Docker Compose:
-
-```bash
-docker-compose up --build
-```
+- [Architecture](docs/architecture.md)
+- [Database](docs/database.md)
+- [API](docs/api.md)
