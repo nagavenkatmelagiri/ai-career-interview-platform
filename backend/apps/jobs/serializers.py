@@ -5,6 +5,7 @@ from apps.jobs.models import JobDescription
 from apps.jobs.requirements import job_requirements
 from apps.jobs.services import JobStatus, job_status
 from apps.resumes.serializers import ProcessingErrorSerializer
+from core.api import stalled_error
 
 
 class JobCreateSerializer(serializers.Serializer):
@@ -27,11 +28,13 @@ class JobStatusSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(serializers.ChoiceField(choices=[status.value for status in JobStatus]))
     def get_status(self, job):
-        return job_status(job).value
+        return JobStatus.FAILED.value if self.get_error(job) else job_status(job).value
 
     @extend_schema_field(ProcessingErrorSerializer(allow_null=True))
     def get_error(self, job):
-        return (job.parsed_requirements or {}).get("error")
+        if job_status(job) is JobStatus.PENDING:
+            return stalled_error(job.updated_at)
+        return job.parsed_requirements.get("error")
 
     def get_ready_to_match(self, job) -> bool:
         return job_status(job) is JobStatus.COMPLETED

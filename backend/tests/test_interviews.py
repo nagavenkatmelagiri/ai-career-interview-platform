@@ -21,6 +21,7 @@ from apps.jobs.models import JobDescription, JobSkill
 from apps.matching.models import MatchAnalysis
 from apps.resumes.models import Resume, ResumeSkill
 from apps.skills.models import Skill
+from core.deletion import erase_job, erase_resume
 
 pytestmark = pytest.mark.django_db
 VECTOR = [1.0] + [0.0] * (EMBEDDING_DIMENSION - 1)
@@ -423,9 +424,9 @@ def test_another_users_interviews_do_not_exist(api, other_api, start, run, pair,
 
 
 @pytest.mark.parametrize("index", [0, 1])
-def test_deleting_the_resume_or_job_hides_its_interviews(api, start, queue, pair, model, index):
+def test_deleting_the_resume_or_job_erases_its_interviews(api, start, queue, pair, model, index):
     path = path_of(start(work_too=False))
-    pair[index].soft_delete()
+    [erase_resume, erase_job][index](pair[index])
     assert api.get(path).status_code == 404
     assert api.get(URL).json()["count"] == 0
     work.write_questions(*queue.pop()[1:])  # Work that was waiting stops too.

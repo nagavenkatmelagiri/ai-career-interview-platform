@@ -62,13 +62,20 @@ class InterviewListView(ThrottledPostMixin, generics.ListAPIView):
 
 
 @extend_schema(tags=["interviews"])
-@extend_schema_view(get=extend_schema(
-    summary="Read an interview",
-    description="Shows progress, feedback and, once finished, the report. Expected points appear only after "
-                "their question is answered and checked."))
-class InterviewDetailView(generics.RetrieveAPIView):
+@extend_schema_view(
+    get=extend_schema(
+        summary="Read an interview",
+        description="Shows progress, feedback and, once finished, the report. Expected points appear only after "
+                    "their question is answered and checked."),
+    delete=extend_schema(
+        summary="Delete an interview",
+        description="Erases the questions, answers and feedback. This cannot be undone."))
+class InterviewDetailView(generics.RetrieveDestroyAPIView):
     serializer_class = InterviewSerializer
     lookup_url_kwarg = "interview_id"
+
+    def perform_destroy(self, instance):
+        InterviewSession.objects.filter(pk=instance.pk).delete()
 
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):

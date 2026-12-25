@@ -77,7 +77,7 @@ test("from registration to a match report, and nobody else can see it", async ({
   await expect(other.getByText("72.67")).toBeVisible();
 });
 
-test("a password change ends other sessions, and deleting hides an item", async ({ page, browser }) => {
+test("a password change ends other sessions, and deleting is permanent", async ({ page, browser }) => {
   const account = newAccount("chitra");
   await register(page, account, "Chitra");
   await addJob(page, "Pastry Chef", "Example Bakery", readJob("pastry_chef"));
@@ -102,7 +102,7 @@ test("a password change ends other sessions, and deleting hides an item", async 
   await page.getByRole("link", { name: "Pastry Chef" }).click();
   await page.getByRole("button", { name: "Delete", exact: true }).focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("dialog")).toContainText("not erased");
+  await expect(page.getByRole("dialog")).toContainText("erased permanently");
   await page.keyboard.press("Escape");
   await expect(page.locator("dialog")).toHaveCount(0); // Removed, not only closed.
   await expect(page.getByRole("button", { name: "Delete", exact: true })).toBeFocused();
@@ -110,4 +110,17 @@ test("a password change ends other sessions, and deleting hides an item", async 
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Delete job" }).click();
   await expect(page.getByText("No jobs yet")).toBeVisible();
+
+  await openPage(page, "Profile");
+  await page.getByRole("button", { name: "Delete account" }).click();
+  await page.getByLabel("Your password").fill(account.password); // The old one.
+  await page.getByRole("button", { name: "Delete everything" }).click();
+  await expect(page.getByText("The password is incorrect.")).toBeVisible();
+  await page.getByLabel("Your password").fill(newPassword);
+  await page.getByRole("button", { name: "Delete everything" }).click();
+  await expect(page.getByRole("heading", { name: "Log in" })).toBeVisible();
+  await page.getByLabel("Email").fill(account.email);
+  await page.getByLabel("Password").fill(newPassword);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page.getByRole("alert")).toBeVisible();
 });

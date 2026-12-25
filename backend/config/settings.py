@@ -3,11 +3,12 @@ from datetime import timedelta
 from pathlib import Path
 import environ
 
+from config.production import check_production
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 env = environ.Env(
-    DEBUG=(bool, True),
-    DATABASE_URL=(str, f"sqlite:///{BASE_DIR / 'db.sqlite3'}"),
+    DEBUG=(bool, False),
     REDIS_URL=(str, "redis://127.0.0.1:6379/0"),
     OLLAMA_BASE_URL=(str, "http://127.0.0.1:11434"),
     OLLAMA_MODEL=(str, "qwen3:8b"),
@@ -18,7 +19,29 @@ environ.Env.read_env(os.path.join(BASE_DIR, '.env'))
 # Required: startup fails if it is missing. See .env.example.
 SECRET_KEY = env('SECRET_KEY')
 DEBUG = env('DEBUG')
-ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=['*'])
+# Without DEBUG the app assumes it is public. Set PRODUCTION=True as well to make sure DEBUG stays off.
+PRODUCTION = env.bool('PRODUCTION', default=not DEBUG)
+ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=[] if PRODUCTION else ['localhost', '127.0.0.1', '[::1]'])
+
+# The admin site and API docs are tools for development.
+ENABLE_ADMIN = env.bool('ENABLE_ADMIN', default=not PRODUCTION)
+ENABLE_API_DOCS = env.bool('ENABLE_API_DOCS', default=not PRODUCTION)
+
+# Turn off only to try the production build on your own computer without a certificate.
+HTTPS = env.bool('HTTPS', default=PRODUCTION)
+SECURE_SSL_REDIRECT = SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = HTTPS
+SECURE_REDIRECT_EXEMPT = [r'^api/health/$']  # Checked from inside the container, without HTTPS.
+# Browsers remember this, so raise it to a year (31536000) only once HTTPS works for good.
+SECURE_HSTS_SECONDS = env.int('HSTS_SECONDS', default=3600) if HTTPS else 0
+SECURE_REFERRER_POLICY = 'same-origin'
+X_FRAME_OPTIONS = 'DENY'
+if env.bool('BEHIND_HTTPS_PROXY', default=False):
+    # Only safe when the proxy always sets this header itself.
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+CSRF_TRUSTED_ORIGINS = env.list('CSRF_TRUSTED_ORIGINS', default=[])
+
+# The website uses the same address as the API, so no other site needs access.
+CORS_ALLOWED_ORIGINS = env.list('CORS_ALLOWED_ORIGINS', default=[])
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -45,8 +68,9 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
-    'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
+    'corsheaders.middleware.CorsMiddleware',
+    'core.middleware.ApiProtectionMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -76,10 +100,22 @@ TEMPLATES = [
 WSGI_APPLICATION = 'config.wsgi.application'
 
 DATABASES = {
-    'default': env.db('DATABASE_URL')
+    'default': env.db('DATABASE_URL')  # Required.
 }
+if 'postgresql' in DATABASES['default']['ENGINE']:
+    # A slow query or a lost server must not hold a request or worker forever. 0 means no limit.
+    DATABASES['default'].setdefault('OPTIONS', {}).update({
+        'connect_timeout': 5,
+        'options': f"-c statement_timeout={env.int('DB_STATEMENT_TIMEOUT_MS', default=30_000)} -c lock_timeout=10000",
+    })
+
+if PRODUCTION:
+    check_production(
+        debug=DEBUG, secret_key=SECRET_KEY, allowed_hosts=ALLOWED_HOSTS, cors_origins=CORS_ALLOWED_ORIGINS,
+        database=DATABASES['default'])
 
 AUTH_USER_MODEL = 'accounts.User'
+ALLOW_REGISTRATION = env.bool('ALLOW_REGISTRATION', default=True)
 
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',},
@@ -101,7 +137,10 @@ MEDIA_ROOT = env('MEDIA_ROOT', default=str(BASE_DIR / 'media'))
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-CORS_ALLOW_ALL_ORIGINS = True # MVP configuration
+# Larger requests are refused before they are read: a 5 MB resume plus the form around it.
+MAX_REQUEST_BYTES = 6 * 1024 * 1024
+DATA_UPLOAD_MAX_MEMORY_SIZE = 1024 * 1024  # Everything except the uploaded file.
+DATA_UPLOAD_MAX_NUMBER_FILES = 1
 
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
@@ -109,6 +148,11 @@ REST_FRAMEWORK = {
     ),
     # Everything needs a login unless a view says otherwise.
     'DEFAULT_PERMISSION_CLASSES': ('rest_framework.permissions.IsAuthenticated',),
+    'DEFAULT_PARSER_CLASSES': (
+        'core.parsers.SafeJSONParser',
+        'rest_framework.parsers.FormParser',
+        'rest_framework.parsers.MultiPartParser',
+    ),
     'DEFAULT_RENDERER_CLASSES': ('rest_framework.renderers.JSONRenderer',),
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
     'DEFAULT_PAGINATION_CLASS': 'core.api.Pagination',
@@ -117,6 +161,8 @@ REST_FRAMEWORK = {
     'DEFAULT_THROTTLE_RATES': {
         'register': '10/hour',
         'login': '10/min',
+        'login_failures': '20/hour',  # Per account, from any address.
+        'account_delete': '5/hour',
         'password_change': '10/hour',
         'resume_upload': '20/hour',
         'job_submit': '30/hour',
@@ -129,6 +175,7 @@ REST_FRAMEWORK = {
 }
 
 SIMPLE_JWT = {
+    'ALGORITHM': 'HS256',
     'ACCESS_TOKEN_LIFETIME': timedelta(minutes=30),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=1),
     # Changing the password ends every earlier session.
@@ -176,6 +223,25 @@ CELERY_TASK_TRACK_STARTED = True
 # Windows ignore these, so tasks must also set their own I/O timeouts.
 CELERY_TASK_SOFT_TIME_LIMIT = 240
 CELERY_TASK_TIME_LIMIT = 300
+
+# Everything goes to the console, without emails, passwords in addresses or database row values.
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'private': {'()': 'core.logs.PrivateFormatter', 'format': '%(asctime)s %(levelname)s %(name)s: %(message)s'},
+    },
+    'handlers': {'console': {'class': 'logging.StreamHandler', 'formatter': 'private'}},
+    'root': {'handlers': ['console'], 'level': 'WARNING'},
+    'loggers': {
+        # Django's own handlers would print the same errors without our formatter.
+        'django': {'handlers': ['console'], 'level': 'INFO', 'propagate': False},
+        'django.server': {'handlers': ['console'], 'level': 'INFO', 'propagate': False},
+        'celery': {'level': 'INFO'},
+        'apps': {'level': 'INFO'},
+        'pypdf': {'level': 'ERROR'},
+    },
+}
 
 # Ollama (local LLM)
 OLLAMA_BASE_URL = env('OLLAMA_BASE_URL')

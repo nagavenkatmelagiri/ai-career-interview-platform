@@ -1,0 +1,58 @@
+# Security
+
+How the platform protects accounts and resumes, and what it does not protect against.
+
+## Settings
+
+`DEBUG` is off unless `.env` turns it on. Without it the app assumes it is public (`PRODUCTION`), and `config/production.py` stops the start if `DEBUG` is on, `SECRET_KEY` is missing or weak, a wildcard is used for hosts or CORS, or the database has no private password. The message names every problem but never shows a value.
+
+| Setting | Development | Production |
+|---|---|---|
+| `ALLOWED_HOSTS` | This computer | Required, exact names |
+| Other websites (CORS) | None | None, unless listed in `CORS_ALLOWED_ORIGINS` |
+| HTTPS redirect, secure cookies, HSTS | Off | On; `HTTPS=False` is only for a trial on your own computer |
+| `/admin/` and API docs | On | Off (`ENABLE_ADMIN`, `ENABLE_API_DOCS`) |
+
+Secrets live in `.env` files, which Git ignores.
+
+## Accounts
+
+- Requests carry a signed token in a header, not a cookie. Another website therefore cannot act for a logged-in person, and CSRF protection is needed only by the admin site.
+- A password change, a disabled account and a deleted account all end every session at once.
+- One address may log in 10 times a minute. One account may have 20 wrong passwords an hour, from any address. After that even the right password must wait, so a stranger could lock someone out for up to an hour.
+- Every query is limited to the caller's own records. Staff get nothing extra through the API.
+
+## Uploads
+
+- At most 5 MB. The website's nginx and Django refuse a larger request before reading it.
+- The type comes from the content, never from the name. Files get random names, and no address serves them.
+- `ai/parsing/isolated.py` reads each file in a separate process that stops after 30 seconds and receives no passwords. On Linux it may use 1 GB of memory; Windows has no such limit.
+- Unpacked text is limited to 10 MB for each PDF stream and for all of a DOCX's text.
+
+## Requests, errors and logs
+
+- Requests other than uploads may be 1 MB. Malformed ones get a 4xx answer.
+- Unexpected errors return a general message. Logs leave out email addresses, passwords in URLs and the row values that PostgreSQL adds to errors.
+- API answers are not cached and may not load anything. The website's Content Security Policy allows only its own files.
+
+## Services
+
+- The development database and Redis accept connections from this computer only.
+- In production they are on a private Docker network with passwords. The app's database user owns only its own database.
+- Database queries stop after 30 seconds. On Linux, tasks stop after 5 minutes, or 7.5 for interviews. Resumes and jobs that are still unfinished after 15 minutes are shown as failed.
+- Ollama has no login of its own. Keep it on `127.0.0.1` or a private network. The app ignores proxy settings when calling it, so resume text cannot leave through one.
+
+## Known risks
+
+- **Token in the browser.** A script injected into the page could read the refresh token and use it for up to a day. Logging out forgets the token but does not cancel it. The Content Security Policy makes this unlikely. An `HttpOnly` cookie would prevent reading it, but needs CSRF protection and a different login flow.
+- **No email.** Addresses are not verified and a forgotten password cannot be reset. Registration also shows whether an address already has an account.
+- **Old development password.** The password of the local database was once in this repository. The database accepts connections from this computer only. [Change it](deployment.md#change-the-development-database-password) if others use the computer.
+- **Backups** contain resumes and are not encrypted. Deleting an account does not remove it from older backups.
+
+## Check for vulnerable packages
+
+```powershell
+cd frontend; npm audit
+```
+
+For Python, install `pip-audit` in a separate virtual environment and run `pip-audit -r requirements.txt` in `backend/`.

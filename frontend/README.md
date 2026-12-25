@@ -71,6 +71,8 @@ npm run test:e2e
 
 `npm test` uses a pretend API. `npm run test:e2e` needs Google Chrome, the Docker containers and Ollama with `qwen3:8b`. It starts its own server, worker and website on other ports, uses a separate Redis database and upload folder, and removes its test accounts afterwards. If it is stopped halfway, the next run removes them.
 
+To test a site that is already running, such as the [Docker version](../docs/deployment.md), set `E2E_SITE` to its address. Its test accounts are not removed. Logins stay limited to 10 a minute, so run one file at a time.
+
 To take pictures of every page with invented data:
 
 ```powershell
@@ -82,5 +84,4 @@ $env:SCREENSHOT_DIR = "C:\path\to\folder"; npm run test:e2e -- -g screenshots; R
 - The choice lists for comparing show the newest 100 resumes and jobs.
 - Logging in and refreshing share one limit of 10 a minute, and each page reload refreshes once. After too many quick reloads the site asks you to wait; you stay logged in.
 - Jobs cannot be edited. Delete the job and add it again.
-- An interview cannot be deleted on its own; delete its resume or job.
 - The website is in English only.

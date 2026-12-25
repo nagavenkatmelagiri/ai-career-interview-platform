@@ -2,6 +2,7 @@ import logging
 from enum import Enum
 
 from django.db import transaction
+from django.utils import timezone
 from kombu.exceptions import OperationalError
 
 from ai.embeddings.documents import embed_document
@@ -80,8 +81,8 @@ def analyze_job(job_id) -> None:
     A completed job is left alone, and JobSkill rows and minimum years that a person
     already entered are kept. A failed job is tried again.
     """
-    job = JobDescription.objects.get(pk=job_id)
-    if job.is_deleted or job_status(job) is JobStatus.COMPLETED:
+    job = JobDescription.objects.filter(pk=job_id).first()
+    if job is None or job.is_deleted or job_status(job) is JobStatus.COMPLETED:
         return
     try:
         # The title often names the main skill: "Senior Python Developer".
@@ -95,6 +96,8 @@ def analyze_job(job_id) -> None:
 
 @transaction.atomic
 def _save(job: JobDescription, requirements: JobRequirements, embedding) -> None:
+    if not JobDescription.objects.select_for_update().filter(pk=job.pk).exists():
+        return  # Deleted while it was being read.
     JobSkill.objects.bulk_create(
         [
             JobSkill(
@@ -146,6 +149,5 @@ def _to_json(requirements: JobRequirements) -> dict:
 
 
 def _mark_failed(job_id, code: str, message: str) -> None:
-    job = JobDescription.objects.get(pk=job_id)
-    job.parsed_requirements = {"error": {"code": code, "message": message}}
-    job.save(update_fields=["parsed_requirements", "updated_at"])
+    JobDescription.objects.filter(pk=job_id).update(
+        parsed_requirements={"error": {"code": code, "message": message}}, updated_at=timezone.now())

@@ -14,7 +14,7 @@ PostgreSQL 16 with pgvector, accessed through the Django ORM. The models in `bac
 | `interviews_interviewsession` | Mock interview and overall scores |
 | `interviews_interviewturn` | One question, answer and its evaluation |
 
-Every domain table has a UUID primary key plus `created_at`, `updated_at`, `is_deleted` and `deleted_at`. Default queries **do not** filter out soft-deleted rows.
+Every domain table has a UUID primary key plus `created_at`, `updated_at`, `is_deleted` and `deleted_at`. Deleting erases rows. `is_deleted` marks rows that earlier versions only hid; queries still leave them out, and `manage.py erase_leftovers` lists them.
 
 ## Skill list
 

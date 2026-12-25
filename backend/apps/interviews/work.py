@@ -59,8 +59,8 @@ def write_questions(session_id, work_id: str) -> None:
             turns.append(_turn(
                 session, len(turns) + 1, item["name"], item["question"], {"kind": "behavioural"}))
         with transaction.atomic():
-            session = InterviewSession.objects.select_for_update().get(pk=session_id)
-            if _is_current(session, work_id):
+            session = InterviewSession.objects.select_for_update().filter(pk=session_id).first()
+            if session is not None and _is_current(session, work_id):
                 InterviewTurn.objects.bulk_create(turns)
                 session.status = InterviewStatus.IN_PROGRESS
                 session.total_turns = len(turns)
@@ -94,9 +94,9 @@ def check_answer(turn_id, work_id: str) -> None:
             star, feedback = story.quotes, {"tips": list(story.tips)}
         with transaction.atomic():
             # Same order as submit_answer(): the interview first, so the two cannot block each other.
-            session = InterviewSession.objects.select_for_update().get(pk=turn.session_id)
-            turn = InterviewTurn.objects.select_for_update().get(pk=turn_id)
-            if _is_current(turn, work_id):
+            session = InterviewSession.objects.select_for_update().filter(pk=turn.session_id).first()
+            turn = InterviewTurn.objects.select_for_update().filter(pk=turn_id).first()
+            if session is not None and turn is not None and _is_current(turn, work_id):
                 turn.star_breakdown = star
                 turn.feedback_json = {**turn.feedback_json, **feedback}
                 turn.score = turn_score(turn)

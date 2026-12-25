@@ -1,11 +1,15 @@
 """Shared behaviour of the REST API: errors, paging and rate limits."""
+import hashlib
 import logging
+from datetime import timedelta
 
+from django.core.exceptions import RequestDataTooBig
+from django.utils import timezone
 from rest_framework import serializers, status
 from rest_framework.exceptions import APIException
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
-from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.throttling import ScopedRateThrottle, SimpleRateThrottle
 from rest_framework.views import exception_handler as drf_exception_handler
 
 logger = logging.getLogger(__name__)
@@ -25,6 +29,8 @@ class ErrorSerializer(serializers.Serializer):
 
 
 def exception_handler(exc, context):
+    if isinstance(exc, RequestDataTooBig):
+        exc = ApiError("request_too_large", "The request is too large.", status.HTTP_413_REQUEST_ENTITY_TOO_LARGE)
     response = drf_exception_handler(exc, context)
     if response is None:
         # The details go to the log, never to the client, even when DEBUG is on.
@@ -50,3 +56,40 @@ class Pagination(PageNumberPagination):
 class ThrottledPostMixin:
     def get_throttles(self):
         return [ScopedRateThrottle()] if self.request.method == "POST" else []
+
+
+class FailedLoginThrottle(SimpleRateThrottle):
+    """Limits wrong passwords for one account, from whatever address they come.
+
+    Only failures count, so normal logins never use it up. Call `record()` after a failure.
+    """
+
+    scope = "login_failures"
+
+    def get_cache_key(self, request, view):
+        email = request.data.get("email") if isinstance(request.data, dict) else None
+        if not isinstance(email, str):
+            return None
+        # Hashed, so that Redis does not hold a list of email addresses.
+        ident = hashlib.sha256(email.strip().lower().encode("utf-8", "replace")).hexdigest()
+        return self.cache_format % {"scope": self.scope, "ident": ident}
+
+    def throttle_success(self):
+        return True
+
+    def record(self, request, view):
+        self.allow_request(request, view)
+        if self.key:
+            self.history.insert(0, self.now)
+            self.cache.set(self.key, self.history, self.duration)
+
+
+# Longer than any task may take, plus time in the queue. After this the worker must have stopped.
+STALLED_AFTER = timedelta(minutes=15)
+
+
+def stalled_error(changed_at) -> dict | None:
+    """The error to show for background work that never finished."""
+    if timezone.now() - changed_at < STALLED_AFTER:
+        return None
+    return {"code": "stalled", "message": "Processing stopped. Delete this item and add it again."}

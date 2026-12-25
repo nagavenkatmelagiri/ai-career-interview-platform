@@ -1,0 +1,59 @@
+# Running the Docker version
+
+`docker-compose.production.yml` runs the website, server, worker, PostgreSQL and Redis in containers. It has its own database and volumes and shares nothing with the development setup. It is not public: the website opens only on this computer.
+
+```text
+browser -> web (nginx: website, /api) -> server (Django) -> db, redis
+                                         worker (Celery) -> db, redis, Ollama
+```
+
+The containers run without root and cannot change their own files. `db` and `redis` have no way in from outside.
+
+## Start
+
+```powershell
+Copy-Item .env.production.example .env.production   # then fill in the secrets
+docker compose -f docker-compose.production.yml --env-file .env.production up -d --build
+```
+
+For a trial without a certificate, set `HTTPS=False` and `NUM_PROXIES=1`. Open `http://localhost:8080`. The first build downloads about 1 GB. The `prepare` container then checks the settings, updates the database and loads the skill list. The server and worker wait for it.
+
+Interviews need Ollama. If it cannot be reached, everything else works and interviews show an error with a retry button. Docker Desktop reaches Ollama on the same computer at `host.docker.internal`. On a Linux server, Ollama must also listen on Docker's private address; do not open it to the internet.
+
+`docker compose -f docker-compose.production.yml --env-file .env.production down` stops everything and keeps the data. **Adding `-v` erases the database and all resumes.**
+
+## Backups
+
+```powershell
+docker compose -f docker-compose.production.yml --env-file .env.production run --rm backup
+```
+
+This saves the database and uploads in `backups/`, which Git ignores. Copy them to another device; they contain personal data. To check a backup without changing anything:
+
+```powershell
+docker compose -f docker-compose.production.yml --env-file .env.production run --rm restore 2026-01-31-120000
+```
+
+To put it back, which replaces the current data, stop the app first and add `--replace`:
+
+```powershell
+docker compose -f docker-compose.production.yml --env-file .env.production stop server worker
+docker compose -f docker-compose.production.yml --env-file .env.production run --rm restore 2026-01-31-120000 --replace
+docker compose -f docker-compose.production.yml --env-file .env.production up -d
+```
+
+## Before going public
+
+1. Put a proxy with a certificate in front of the website. It must set `X-Forwarded-Proto` and `X-Forwarded-For` itself. Keep `HTTPS=True` and `NUM_PROXIES=2`.
+2. Set `ALLOWED_HOSTS` to the real name.
+3. Decide who may register (`ALLOW_REGISTRATION`), and read the [known risks](security.md#known-risks).
+4. Schedule backups and store them elsewhere.
+5. Raise `HSTS_SECONDS` once HTTPS works for good.
+
+## Change the development database password
+
+With the server and worker stopped, open a prompt in the database and enter a new password when asked. Then put the same password in `.env` and in `DATABASE_URL` in `backend/.env`.
+
+```powershell
+docker exec -it career-postgres psql -U careerai_user -d careerai_db -c "\password"
+```

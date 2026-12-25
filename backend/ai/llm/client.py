@@ -19,7 +19,8 @@ class LLMUnavailable(LLMError):
 class OllamaClient:
     def __init__(self, base_url: str, model: str, timeout: float = 120.0, transport=None):
         self.model = model
-        self._http = httpx.Client(base_url=base_url, timeout=timeout, transport=transport)
+        # trust_env=False: a proxy set for this computer must never receive resume text.
+        self._http = httpx.Client(base_url=base_url, timeout=timeout, transport=transport, trust_env=False)
 
     def generate(self, prompt: str, *, system: str | None = None, temperature: float = 0.0) -> str:
         return self._chat(prompt, system, {"options": {"temperature": temperature}})

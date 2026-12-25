@@ -53,4 +53,11 @@ test("a mixed interview from the first question to the report", async ({ page, b
   await expect(page.getByRole("heading", { name: "Log in" })).toBeVisible();
   expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
   await logIn(page, devi);
+
+  await page.goto(reportUrl);
+  await page.getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByRole("dialog")).toContainText("erased permanently");
+  await page.getByRole("button", { name: "Delete interview" }).click();
+  await expect(page.getByText(/^Behavioural · 0 of 3 answered/)).toBeVisible();
+  await expect(page.getByText(/^Mixed ·/)).toHaveCount(0);
 });

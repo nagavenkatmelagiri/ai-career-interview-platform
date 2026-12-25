@@ -78,7 +78,7 @@ def test_unexpected_error_is_marked_failed_and_raised(user):
 def test_completed_resume_is_not_parsed_again(user, monkeypatch):
     resume = upload(user)
     services.process_resume(resume.pk)
-    monkeypatch.setattr(services, "parse_resume", lambda data: pytest.fail("parsed twice"))
+    monkeypatch.setattr(services, "parse_resume_isolated", lambda data: pytest.fail("parsed twice"))
     services.process_resume(resume.pk)
 
 
@@ -93,6 +93,6 @@ def test_queue_outage_is_reported(user, monkeypatch, django_capture_on_commit_ca
     assert resume.parsed_json["error"]["code"] == "queue_unavailable"
 
 
-def test_missing_resume_raises():
-    with pytest.raises(Resume.DoesNotExist):
-        services.process_resume(uuid.uuid4())
+def test_a_missing_resume_is_ignored():
+    services.process_resume(uuid.uuid4())
+    assert not Resume.objects.exists()

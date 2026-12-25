@@ -1,6 +1,7 @@
 import { Navigate, useParams } from "react-router";
 import { useInterview, useInterviewAction } from "../api/interviews";
 import type { Interview, InterviewReport } from "../api/types";
+import { DeleteInterview } from "../components/DeleteInterview";
 import { QuestionFeedback } from "../components/QuestionFeedback";
 import { Score } from "../components/Score";
 import { Alert, Badge, ButtonLink, Card, ErrorState, Loading, PageHeader, TextLink } from "../components/ui";
@@ -33,6 +34,7 @@ export default function InterviewReportPage() {
         <ButtonLink to="/interviews/new" color="secondary">
           New interview
         </ButtonLink>
+        <DeleteInterview id={data.id} />
       </PageHeader>
       <div className="space-y-6">
         <ScoreCard report={data.report} />
