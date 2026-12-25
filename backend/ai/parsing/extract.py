@@ -8,6 +8,7 @@ import docx
 import pypdf
 from docx.oxml.ns import qn
 from docx.text.paragraph import Paragraph
+from pypdf import apply_configuration
 
 from ai.parsing.errors import ResumeParseError
 
@@ -18,6 +19,9 @@ MAX_FILE_BYTES = 5 * 1024 * 1024
 MAX_PDF_PAGES = 15
 # A DOCX is a zip archive: this stops a small file expanding to fill memory.
 MAX_DOCX_UNCOMPRESSED_BYTES = 50 * 1024 * 1024
+# Text is small; only images may be large. Millions of tiny elements would take minutes to read.
+MAX_DOCX_XML_BYTES = 10 * 1024 * 1024
+MAX_PDF_STREAM_BYTES = 10 * 1024 * 1024
 MIN_TEXT_CHARS = 50
 MAX_TEXT_CHARS = 200_000
 
@@ -50,7 +54,12 @@ def detect_mime_type(data: bytes) -> str:
 def extract(data: bytes) -> ExtractedText:
     mime_type = detect_mime_type(data)
     try:
-        result = _extract_pdf(data) if mime_type == PDF_MIME else _extract_docx(data)
+        if mime_type == PDF_MIME:
+            with apply_configuration(
+                zlib_maximum_output_length=MAX_PDF_STREAM_BYTES, lzw_maximum_output_length=MAX_PDF_STREAM_BYTES):
+                result = _extract_pdf(data)
+        else:
+            result = _extract_docx(data)
     except ResumeParseError:
         raise
     except Exception as exc:  # Malformed files raise many library-specific errors.
@@ -86,7 +95,9 @@ def _extract_pdf(data: bytes) -> ExtractedText:
 
 def _extract_docx(data: bytes) -> ExtractedText:
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
-        if sum(item.file_size for item in archive.infolist()) > MAX_DOCX_UNCOMPRESSED_BYTES:
+        items = archive.infolist()
+        xml_bytes = sum(item.file_size for item in items if item.filename.lower().endswith((".xml", ".rels")))
+        if xml_bytes > MAX_DOCX_XML_BYTES or sum(item.file_size for item in items) > MAX_DOCX_UNCOMPRESSED_BYTES:
             raise ResumeParseError("file_too_large", "The document is too large when unpacked.")
 
     document = docx.Document(io.BytesIO(data))

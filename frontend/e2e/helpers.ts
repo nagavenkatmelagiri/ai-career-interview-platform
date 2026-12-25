@@ -17,8 +17,10 @@ export interface Account {
 /**
  * Forget earlier logins. The tests log in more often than the 10 times a minute that one address may.
  * This touches only the rate limit counters in the Redis database that belongs to these tests.
+ * With E2E_SITE the limits stay as they are, so run the files a minute apart.
  */
 export function clearRateLimits() {
+  if (process.env.E2E_SITE) return;
   const script = "import redis, sys; r = redis.Redis.from_url(sys.argv[1]); [r.delete(k) for k in r.scan_iter('careerai:*throttle_*')]";
   execFileSync(PYTHON, ["-c", script, backendEnv.REDIS_URL]);
 }

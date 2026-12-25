@@ -42,12 +42,12 @@ def match_resume_to_job(user, resume_id, job_id) -> dict:
 def lock_ready_pair(user, resume_id, job_id) -> tuple[Resume, JobDescription]:
     """Return the user's own resume and job once both are analyzed, or raise MatchError.
 
-    Call it in a transaction. Locking the resume makes simultaneous requests for it wait.
+    Call it in a transaction. Locking both makes simultaneous requests and deletions wait.
     """
     if user is None or user.pk is None:  # filter(user=None) would find jobs that have no owner.
         raise MatchError("not_found", "The resume or job was not found.")
     resume = Resume.objects.select_for_update().filter(pk=resume_id, user=user, is_deleted=False).first()
-    job = JobDescription.objects.filter(pk=job_id, user=user, is_deleted=False).first()
+    job = JobDescription.objects.select_for_update().filter(pk=job_id, user=user, is_deleted=False).first()
     if resume is None or job is None:
         raise MatchError("not_found", "The resume or job was not found.")
     if resume.status == ParsingStatus.FAILED:

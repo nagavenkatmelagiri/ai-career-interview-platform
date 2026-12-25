@@ -12,8 +12,10 @@ export function saveDraft(interviewId: string, number: number, text: string): vo
   else sessionStorage.removeItem(keyOf(interviewId, number));
 }
 
-export function clearDrafts(): void {
+/** Without an interview, clears all of them. */
+export function clearDrafts(interviewId?: string): void {
+  const prefix = interviewId ? `${PREFIX}${interviewId}:` : PREFIX;
   for (const key of Object.keys(sessionStorage)) {
-    if (key.startsWith(PREFIX)) sessionStorage.removeItem(key);
+    if (key.startsWith(prefix)) sessionStorage.removeItem(key);
   }
 }

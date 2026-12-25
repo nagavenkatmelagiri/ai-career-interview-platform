@@ -4,21 +4,24 @@ import { API_PORT, BACKEND, backendEnv, PYTHON, SITE_PORT } from "./e2e/backend"
 
 const manage = path.join(BACKEND, "manage.py");
 
-// Starts its own server, worker and website, so the ones used for development are not touched.
+// Set E2E_SITE to test a site that is already running, such as the Docker version.
+const site = process.env.E2E_SITE;
+
+// Otherwise the tests start their own server, worker and website, so the ones used for development are not touched.
 export default defineConfig({
   testDir: "e2e",
-  globalTeardown: "./e2e/teardown.ts",
+  globalTeardown: site ? undefined : "./e2e/teardown.ts",
   timeout: 180_000, // The worker loads the embedding model for the first resume.
   expect: { timeout: 15_000 },
   workers: 1,
   reporter: "list",
   use: {
-    baseURL: `http://localhost:${SITE_PORT}`,
+    baseURL: site ?? `http://localhost:${SITE_PORT}`,
     channel: "chrome", // The installed Chrome, so no browser is downloaded.
     actionTimeout: 15_000,
     screenshot: "only-on-failure",
   },
-  webServer: [
+  webServer: site ? undefined : [
     {
       command: `"${PYTHON}" "${manage}" runserver ${API_PORT} --noreload`,
       cwd: BACKEND,

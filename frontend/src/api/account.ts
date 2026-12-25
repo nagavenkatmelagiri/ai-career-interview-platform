@@ -47,3 +47,12 @@ export function useChangePassword() {
     onSuccess: startSession,
   });
 }
+
+/** Erases the account with everything in it. */
+export function useDeleteAccount() {
+  return useMutation({
+    mutationFn: async (password: string) => {
+      await http.post("/auth/me/delete", { password });
+    },
+  });
+}

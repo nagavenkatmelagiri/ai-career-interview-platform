@@ -10,6 +10,7 @@ from apps.resumes.serializers import (
     ResumeDetailSerializer, ResumeListSerializer, ResumeStatusSerializer, ResumeUploadSerializer)
 from apps.resumes.services import create_resume
 from core.api import ApiError, ErrorSerializer, ThrottledPostMixin
+from core.deletion import erase_resume
 
 
 # Limits every resume view to the caller's own resumes, so others look like they don't exist.
@@ -55,12 +56,12 @@ class ResumeListView(ThrottledPostMixin, OwnResumesMixin, generics.ListAPIView):
     get=extend_schema(summary="Read a resume and its skills"),
     delete=extend_schema(
         summary="Delete a resume",
-        description="Hides the resume everywhere. The record and the uploaded file are kept on the server."))
+        description="Erases the resume, its file, skills, comparisons and interviews. This cannot be undone."))
 class ResumeDetailView(OwnResumesMixin, generics.RetrieveDestroyAPIView):
     serializer_class = ResumeDetailSerializer
 
     def perform_destroy(self, instance):
-        instance.soft_delete()
+        erase_resume(instance)
 
 
 @extend_schema(tags=["resumes"])

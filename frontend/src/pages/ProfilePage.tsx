@@ -1,7 +1,9 @@
 import { useRef, useState, type FormEvent } from "react";
-import { useChangePassword, useProfile, useUpdateProfile } from "../api/account";
+import { useChangePassword, useDeleteAccount, useProfile, useUpdateProfile } from "../api/account";
 import { toApiError } from "../api/errors";
 import type { ExperienceLevel, Profile } from "../api/types";
+import { useAuth } from "../auth/AuthContext";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { focusFirstError, SelectField, TextField } from "../components/Field";
 import { Alert, Button, Card, ErrorState, Loading, PageHeader } from "../components/ui";
 import { EXPERIENCE_LEVELS, formatDate } from "../utils/format";
@@ -20,6 +22,9 @@ export default function ProfilePage() {
         </Card>
         <Card title="Change your password">
           <PasswordForm />
+        </Card>
+        <Card title="Delete your account">
+          <DeleteAccount />
         </Card>
       </div>
     </>
@@ -144,5 +149,55 @@ function PasswordForm() {
         Change password
       </Button>
     </form>
+  );
+}
+
+function DeleteAccount() {
+  const [isConfirming, setIsConfirming] = useState(false);
+  const [password, setPassword] = useState("");
+  const [problem, setProblem] = useState<string>();
+  const remove = useDeleteAccount();
+  const { logOut } = useAuth();
+
+  function handleDelete() {
+    const missing = checkRequired(password, "Enter your password.");
+    setProblem(missing);
+    if (missing) return;
+    remove.mutate(password, {
+      onSuccess: logOut,
+      onError: (error) => setProblem(toApiError(error).fieldErrors.password),
+    });
+  }
+
+  function handleClose() {
+    setIsConfirming(false);
+    setPassword("");
+    setProblem(undefined);
+    remove.reset();
+  }
+
+  return (
+    <>
+      <p className="mb-4 text-slate-700">
+        This erases your profile, resumes with their files, jobs, match reports and interviews.
+      </p>
+      <Button color="danger" onClick={() => setIsConfirming(true)}>
+        Delete account
+      </Button>
+      {isConfirming && (
+        <ConfirmDialog
+          title="Delete your account?" confirmLabel="Delete everything" busy={remove.isPending} error={remove.error}
+          onClose={handleClose} onConfirm={handleDelete}
+        >
+          <p className="mb-4">
+            Your account and everything in it will be <strong>erased permanently</strong>. This cannot be undone.
+          </p>
+          <TextField
+            label="Your password" type="password" autoComplete="current-password" value={password} error={problem}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+        </ConfirmDialog>
+      )}
+    </>
   );
 }

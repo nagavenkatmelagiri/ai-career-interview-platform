@@ -3,6 +3,7 @@ import { Navigate, useNavigate, useParams } from "react-router";
 import { useInterview, useInterviewAction } from "../api/interviews";
 import type { Interview, InterviewQuestion } from "../api/types";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { DeleteInterview } from "../components/DeleteInterview";
 import { focusFirstError, TextArea } from "../components/Field";
 import { QuestionFeedback } from "../components/QuestionFeedback";
 import { Alert, Badge, Button, ButtonLink, Card, ErrorState, Loading, PageHeader } from "../components/ui";
@@ -24,7 +25,9 @@ export default function InterviewPage() {
   if (data.status === "PREPARING") {
     return (
       <>
-        <PageHeader title="Getting your interview ready" intro={titleOf(data)} />
+        <PageHeader title="Getting your interview ready" intro={titleOf(data)}>
+          <DeleteInterview id={data.id} />
+        </PageHeader>
         <Card>
           <Loading label="Writing your questions. This usually takes less than a minute" />
         </Card>
@@ -34,7 +37,9 @@ export default function InterviewPage() {
   if (data.status === "FAILED") {
     return (
       <>
-        <PageHeader title="Your interview could not start" intro={titleOf(data)} />
+        <PageHeader title="Your interview could not start" intro={titleOf(data)}>
+          <DeleteInterview id={data.id} />
+        </PageHeader>
         <Alert tone="error">{data.error?.message ?? "The questions could not be written."}</Alert>
         {action.error && <Alert tone="error">{action.error.message}</Alert>}
         <div className="mt-4">
@@ -74,6 +79,7 @@ function Questions({ interview }: { interview: Interview }) {
             Finish early
           </Button>
         )}
+        <DeleteInterview id={interview.id} />
       </PageHeader>
       <Card>
         <div className="mb-3 flex flex-wrap gap-2">

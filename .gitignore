@@ -8,7 +8,13 @@ Thumbs.db
 
 # Environment
 .env
-.env.local
+.env.*
+!.env.example
+!.env.production.example
+
+# Backups contain personal data
+backups/
+*.dump
 
 # Python / Django
 __pycache__/

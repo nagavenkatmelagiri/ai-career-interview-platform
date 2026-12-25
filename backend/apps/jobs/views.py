@@ -6,6 +6,7 @@ from apps.jobs.models import JobDescription
 from apps.jobs.serializers import JobCreateSerializer, JobDetailSerializer, JobListSerializer, JobStatusSerializer
 from apps.jobs.services import JobError, create_job
 from core.api import ApiError, ErrorSerializer, ThrottledPostMixin
+from core.deletion import erase_job
 
 
 # Limits every job view to the caller's own jobs, so others look like they don't exist.
@@ -50,12 +51,13 @@ class JobListView(ThrottledPostMixin, OwnJobsMixin, generics.ListAPIView):
 @extend_schema_view(
     get=extend_schema(summary="Read a job and its requirements"),
     delete=extend_schema(
-        summary="Delete a job", description="Hides the job everywhere. The record is kept on the server."))
+        summary="Delete a job",
+        description="Erases the job, its requirements, comparisons and interviews. This cannot be undone."))
 class JobDetailView(OwnJobsMixin, generics.RetrieveDestroyAPIView):
     serializer_class = JobDetailSerializer
 
     def perform_destroy(self, instance):
-        instance.soft_delete()
+        erase_job(instance)
 
 
 @extend_schema(tags=["jobs"])

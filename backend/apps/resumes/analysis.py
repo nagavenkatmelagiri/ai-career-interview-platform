@@ -2,6 +2,9 @@
 import logging
 import re
 
+from django.db import transaction
+from django.utils import timezone
+
 from ai.embeddings.documents import embed_document
 from ai.skills.matcher import SKILLS_SECTION, SkillMatch
 from apps.resumes.models import ParsingStatus, Resume, ResumeSkill
@@ -22,8 +25,8 @@ def analyze_resume(resume_id) -> None:
     Existing ResumeSkill rows are never changed, so edits and removals (is_deleted) by a
     person are kept. Skills are saved first and survive an embedding failure.
     """
-    resume = Resume.objects.get(pk=resume_id)
-    if resume.status != ParsingStatus.COMPLETED or resume.is_deleted:
+    resume = Resume.objects.filter(pk=resume_id).first()
+    if resume is None or resume.status != ParsingStatus.COMPLETED or resume.is_deleted:
         logger.info("Skipped analysis of resume %s: not parsed or deleted", resume_id)
         return
     sections = _useful_sections(resume.parsed_json or {})
@@ -31,16 +34,19 @@ def analyze_resume(resume_id) -> None:
     matches = build_matcher().find(
         {name: text for name, text in sections.items() if name not in _IGNORED_FOR_SKILLS}
     )
-    ResumeSkill.objects.bulk_create(
-        [
-            ResumeSkill(resume=resume, skill_id=skill_id, source_context=match.context)
-            for skill_id, match in _best_match_per_skill(matches).items()
-        ],
-        ignore_conflicts=True,
-    )
+    with transaction.atomic():
+        if not Resume.objects.select_for_update().filter(pk=resume_id).exists():
+            return  # Deleted while its skills were being found.
+        ResumeSkill.objects.bulk_create(
+            [
+                ResumeSkill(resume=resume, skill_id=skill_id, source_context=match.context)
+                for skill_id, match in _best_match_per_skill(matches).items()
+            ],
+            ignore_conflicts=True,
+        )
 
-    resume.embedding = embed_document("\n".join(sections.values()))
-    resume.save(update_fields=["embedding", "updated_at"])
+    embedding = embed_document("\n".join(sections.values()))
+    Resume.objects.filter(pk=resume_id).update(embedding=embedding, updated_at=timezone.now())
 
 
 def _useful_sections(parsed: dict) -> dict[str, str]:

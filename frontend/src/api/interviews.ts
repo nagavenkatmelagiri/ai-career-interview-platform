@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { http } from "./client";
 import { ApiError } from "./errors";
 import type { Interview, InterviewListItem, NewInterview, Page } from "./types";
+import { clearDrafts } from "../utils/drafts";
 
 const POLL_MS = 2_000;
 
@@ -63,6 +64,20 @@ export function useInterviewAction(id: string) {
     },
     // The server may have saved the answer although its reply was lost.
     onError: () => queryClient.invalidateQueries({ queryKey: ["interviews", id] }),
+  });
+}
+
+export function useDeleteInterview() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      await http.delete(`/interviews/${id}/`);
+    },
+    onSuccess: (_, id) => {
+      clearDrafts(id);
+      void queryClient.invalidateQueries({ queryKey: ["interviews", id], refetchType: "none" });
+      void queryClient.invalidateQueries({ queryKey: ["interviews", "list"] });
+    },
   });
 }
 

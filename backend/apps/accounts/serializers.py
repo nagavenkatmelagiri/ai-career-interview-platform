@@ -62,7 +62,8 @@ class RegisterSerializer(serializers.Serializer):
 
 class LoginSerializer(serializers.Serializer):
     email = serializers.EmailField(write_only=True)
-    password = serializers.CharField(write_only=True, trim_whitespace=False, style={"input_type": "password"})
+    password = serializers.CharField(
+        write_only=True, max_length=128, trim_whitespace=False, style={"input_type": "password"})
 
     def validate(self, attrs):
         user = authenticate(
@@ -122,6 +123,18 @@ class PasswordChangeSerializer(serializers.Serializer):
         user.set_password(self.validated_data["new_password"])
         user.save(update_fields=["password", "updated_at"])
         return user
+
+
+class AccountDeleteSerializer(serializers.Serializer):
+    """Needs context["user"]."""
+
+    password = serializers.CharField(
+        write_only=True, max_length=128, trim_whitespace=False, style={"input_type": "password"})
+
+    def validate_password(self, value):
+        if not self.context["user"].check_password(value):
+            raise serializers.ValidationError("The password is incorrect.", code="wrong_password")
+        return value
 
 
 class TokenPairSerializer(serializers.Serializer):

@@ -42,9 +42,9 @@ Endpoints are described in [api.md](api.md). Views are thin: they check input, c
 - **Rate limits** use Redis so that all server processes share them.
 - **Emails are usernames.** The model's email column is not unique, but its username column is. Storing the lower-case email there lets the database reject duplicates without a migration. An account made with `createsuperuser` can use the API only if its username is its email in lower case.
 - **Password changes** end every session. Tokens carry a hash of the password hash (`CHECK_REVOKE_TOKEN`), so no token list is stored. The library does not check it on refresh, so `RefreshSerializer` does.
-- **Deleting** sets `is_deleted` and keeps the row and file.
+- **Deleting** erases for good (`core/deletion.py`). The rows go in one transaction, and the file only after it succeeds. Background tasks change a record only if it still exists, so a deleted item cannot come back.
 
-**Before deployment:** restrict `CORS_ALLOW_ALL_ORIGINS` and `ALLOWED_HOSTS`, turn `DEBUG` off, serve over HTTPS, set `NUM_PROXIES`, and decide on permanent erasure, email verification and password reset.
+[security.md](security.md) describes the protections and remaining risks, and [deployment.md](deployment.md) the Docker version.
 
 ## Frontend
 
@@ -57,7 +57,7 @@ React and TypeScript, described in [frontend/README.md](../frontend/README.md).
 - **Tokens.** The access token is kept in memory only. The refresh token is in `sessionStorage`, so a login survives a reload but not closing the tab. Requests that fail together share one refresh.
 - **Unsent interview answers** are kept in `sessionStorage` too. They survive a reload and an expired login, and are removed at logout.
 
-**Remaining risk:** a script injected into the page could read the refresh token and use it for up to a day. React shows all resume and job text as plain text, and only http and https links are clickable, which makes injection unlikely but not impossible. Before a public deployment, consider an `HttpOnly` cookie and a Content Security Policy.
+**Remaining risk:** a script injected into the page could read the refresh token and use it for up to a day. React shows all resume and job text as plain text, and only http and https links are clickable, which makes injection unlikely but not impossible. The Docker version also sends a Content Security Policy. An `HttpOnly` cookie would be safer still; see [security.md](security.md#known-risks).
 
 ## Resume processing
 
@@ -193,7 +193,7 @@ flowchart LR
 
 - Each attempt has an id. A task saves only while its id is current, so repeated or late tasks change nothing.
 - One model request may take 60 seconds and writing all questions about four minutes. Work that is not finished after ten minutes counts as failed and can be retried.
-- Interviews are hidden when their resume or job is deleted, like match reports.
+- Interviews are erased with their resume or job, like match reports, or on their own.
 
 **Measured quality** (qwen3:8b, invented answers labelled by hand, `tests/interview_quality.py`): on 25 new answers with 100 points to judge, 3 judgements were wrong. Two gave credit wrongly: a list of keywords in an injected instruction, and "a load balancer balances the load". One missed a correct point. None of the 20 points in confidently wrong answers got credit. This is a small test; expect more mistakes with real answers.
 
@@ -202,11 +202,10 @@ flowchart LR
 - Expected points are written by the model and can be incomplete or wrong.
 - An answer that is right but not among the expected points earns nothing.
 - Interviews differ in questions and difficulty, so their scores should not be compared.
-- An interview cannot be deleted on its own.
 - Typed answers only: no voice, follow-up questions or system design interviews.
 
 ## Constraints
 
-- **Windows workers** need `--pool=solo` or `--pool=threads`. Neither enforces Celery time limits, so tasks must set their own I/O timeouts.
+- **Windows workers** need `--pool=solo` or `--pool=threads`. Neither enforces Celery time limits, so tasks must set their own I/O timeouts, and resumes are read in a separate process that can be stopped.
 - **The embedding model truncates input at 256 tokens**, so long documents must be split before embedding.
 - **Use `qwen3:8b`, not `qwen3:4b`.** The installed 4b build ignores `think: false` for plain-text prompts and mixes its reasoning into the answer.

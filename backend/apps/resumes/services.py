@@ -4,12 +4,14 @@ import uuid
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.db import transaction
+from django.utils import timezone
 from kombu.exceptions import OperationalError
 
 from ai.parsing.errors import ResumeParseError
 from ai.parsing.extract import MAX_FILE_BYTES, PDF_MIME, detect_mime_type
-from ai.parsing.parser import parse_resume
+from ai.parsing.isolated import parse_resume_isolated
 from apps.resumes.models import ParsingStatus, Resume
+from core.deletion import remove_file
 
 logger = logging.getLogger(__name__)
 
@@ -52,27 +54,29 @@ def _enqueue(resume_id) -> None:
 
 
 def process_resume(resume_id) -> None:
-    """Parse a stored resume and save the result. Safe to run more than once."""
-    resume = Resume.objects.get(pk=resume_id)
-    if resume.is_deleted or resume.status == ParsingStatus.COMPLETED:
+    """Parse a stored resume and save the result. Safe to run more than once, and after a deletion."""
+    resume = Resume.objects.filter(pk=resume_id).first()
+    if resume is None or resume.is_deleted or resume.status == ParsingStatus.COMPLETED:
         return
-    resume.status = ParsingStatus.PROCESSING
-    resume.save(update_fields=["status", "updated_at"])
+    _update(resume_id, status=ParsingStatus.PROCESSING)
 
     try:
         with default_storage.open(resume.storage_url) as stored:
-            parsed = parse_resume(stored.read())
-        resume.raw_text = parsed.text
-        resume.parsed_json = parsed.data
-        resume.status = ParsingStatus.COMPLETED
-        resume.save(update_fields=["raw_text", "parsed_json", "status", "updated_at"])
+            data = stored.read()
+        parsed = parse_resume_isolated(data)
+        saved = _update(
+            resume_id, raw_text=parsed.text, parsed_json=parsed.data, status=ParsingStatus.COMPLETED)
     except ResumeParseError as exc:
-        _mark_failed(resume_id, exc.code, exc.message)
+        saved = _mark_failed(resume_id, exc.code, exc.message)
     except Exception:
-        _mark_failed(resume_id, "internal_error", "Something went wrong while reading the resume.")
-        raise
+        if _mark_failed(resume_id, "internal_error", "Something went wrong while reading the resume."):
+            raise
+        saved = False  # Deleted meanwhile, so the file may be gone too.
     else:
-        transaction.on_commit(lambda: _enqueue_analysis(resume_id))
+        if saved:
+            transaction.on_commit(lambda: _enqueue_analysis(resume_id))
+    if not saved:
+        remove_file(resume.storage_url)  # The deletion may not have been able to while it was being read.
 
 
 def _enqueue_analysis(resume_id) -> None:
@@ -85,8 +89,11 @@ def _enqueue_analysis(resume_id) -> None:
         logger.exception("Could not queue analysis of resume %s", resume_id)
 
 
-def _mark_failed(resume_id, code: str, message: str) -> None:
-    resume = Resume.objects.get(pk=resume_id)
-    resume.status = ParsingStatus.FAILED
-    resume.parsed_json = {"error": {"code": code, "message": message}}
-    resume.save(update_fields=["status", "parsed_json", "updated_at"])
+def _mark_failed(resume_id, code: str, message: str) -> bool:
+    return _update(
+        resume_id, status=ParsingStatus.FAILED, parsed_json={"error": {"code": code, "message": message}})
+
+
+def _update(resume_id, **values) -> bool:
+    """Change a resume if it still exists. Never brings back a deleted one."""
+    return bool(Resume.objects.filter(pk=resume_id).update(**values, updated_at=timezone.now()))

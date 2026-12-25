@@ -220,3 +220,18 @@ test("history and dashboard show scores, progress and unscored interviews", asyn
   await screen.findByText("Recent interviews (3)");
   expect(row(/Stories/)).toHaveTextContent("Not scored");
 });
+
+test("one interview can be deleted, with its unsent answers", async () => {
+  const user = userEvent.setup();
+  const { calls } = serve(interview(), { "DELETE /interviews/i1/": () => ({ status: 204 }) });
+  sessionStorage.setItem("answer-draft:i1:1", "half an answer");
+  sessionStorage.setItem("answer-draft:i2:1", "another interview");
+  renderApp("/interviews/i1");
+  await user.click(await screen.findByRole("button", { name: "Delete" }));
+  expect(screen.getByRole("dialog", { name: "Delete this interview?" })).toHaveTextContent("erased permanently");
+  expect(calls).not.toContain("DELETE /interviews/i1/");
+  await user.click(screen.getByRole("button", { name: "Delete interview" }));
+  expect(await screen.findByRole("heading", { name: "Interviews" })).toBeVisible();
+  expect(sessionStorage.getItem("answer-draft:i1:1")).toBeNull();
+  expect(sessionStorage.getItem("answer-draft:i2:1")).toBe("another interview");
+});

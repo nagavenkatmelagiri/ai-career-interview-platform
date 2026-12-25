@@ -258,12 +258,12 @@ test("a failed resume shows the reason", async () => {
   expect(screen.queryByRole("button", { name: "Compare" })).not.toBeInTheDocument();
 });
 
-test("deleting asks first and says that nothing is erased", async () => {
+test("deleting asks first and says that it is permanent", async () => {
   const user = userEvent.setup();
   const calls = mockApi({ ...lists, ...resumeRoutes, "DELETE /resumes/r1/": () => ({ status: 204 }) });
   renderApp("/resumes/r1");
   await user.click(await screen.findByRole("button", { name: "Delete" }));
-  expect(screen.getByRole("dialog", { name: "Delete this resume?" })).toHaveTextContent("not erased");
+  expect(screen.getByRole("dialog", { name: "Delete this resume?" })).toHaveTextContent("erased permanently");
   await user.click(screen.getByRole("button", { name: "Cancel" }));
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(calls).not.toContain("DELETE /resumes/r1/");
@@ -400,4 +400,31 @@ test("an unknown address and a missing item have their own messages", async () =
   unmount();
   renderApp("/jobs/x");
   expect(await screen.findByRole("alert")).toHaveTextContent("Not found.");
+});
+
+test("an account is deleted only with the right password", async () => {
+  const user = userEvent.setup();
+  const sent: unknown[] = [];
+  let reply: Reply = { status: 400, data: { password: ["The password is incorrect."] } };
+  mockApi({
+    ...lists,
+    "POST /auth/me/delete": (request) => {
+      sent.push(JSON.parse(request.data));
+      return reply;
+    },
+  });
+  renderApp("/profile");
+  await user.click(await screen.findByRole("button", { name: "Delete account" }));
+  expect(screen.getByRole("dialog")).toHaveTextContent("erased permanently");
+  await user.click(screen.getByRole("button", { name: "Delete everything" }));
+  expect(screen.getByText("Enter your password.")).toBeVisible();
+  expect(sent).toEqual([]);
+
+  await user.type(screen.getByLabelText("Your password"), "wrong");
+  await user.click(screen.getByRole("button", { name: "Delete everything" }));
+  expect(await screen.findByText("The password is incorrect.")).toBeVisible();
+  reply = { status: 204 };
+  await user.click(screen.getByRole("button", { name: "Delete everything" }));
+  expect(await screen.findByRole("button", { name: "Log in" })).toBeVisible();
+  expect(sessionStorage.getItem("refresh_token")).toBeNull();
 });

@@ -51,7 +51,7 @@ export function useDeleteResume() {
       await http.delete(`/resumes/${id}/`);
     },
     onSuccess: (_, id) => {
-      // Its reports and interviews are hidden too. Nothing on this page needs to load again, as the page is being left.
+      // Its reports and interviews are erased too. Nothing on this page needs to load again, as the page is being left.
       void queryClient.invalidateQueries({ queryKey: ["resumes", id], refetchType: "none" });
       void queryClient.invalidateQueries({ queryKey: ["matches"] });
       void queryClient.invalidateQueries({ queryKey: ["interviews"] });

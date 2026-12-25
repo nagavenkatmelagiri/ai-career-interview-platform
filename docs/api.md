@@ -5,9 +5,9 @@ JSON API built with Django REST Framework. The full schema is at `/api/schema/` 
 ## Conventions
 
 - **Base URL:** `/api/v1`
-- **Login:** every endpoint needs `Authorization: Bearer <access token>`, except register, token and refresh. The schema and docs pages are also public.
+- **Login:** every endpoint needs `Authorization: Bearer <access token>`, except register, token and refresh. The schema and docs pages are also public, but off in production.
 - **Content type:** `application/json`; resume uploads use `multipart/form-data`.
-- **Background work:** uploads and jobs return at once. Poll the `status/` endpoint every second or two until `ready_to_match` is `true` or `status` is `FAILED`. Interviews are polled at their own address.
+- **Background work:** uploads and jobs return at once. Poll the `status/` endpoint every second or two until `ready_to_match` is `true` or `status` is `FAILED`. Work that is still unfinished after 15 minutes is reported as failed (`stalled`). Interviews are polled at their own address.
 - **Lists** are newest first: `{"count", "next", "previous", "results"}`, 20 per page. Use `?page=` and `?page_size=` (up to 100).
 - **Someone else's object** returns 404, the same as one that does not exist.
 
@@ -24,7 +24,9 @@ Use `code` in programs; `detail` is for people and its wording may change. Probl
 | 400 | Invalid input, or a file or job text that cannot be used |
 | 401 | Missing, expired or invalid token, a session ended by a password change, or a wrong email or password |
 | 404 | Not found, deleted, or belongs to someone else |
+| 403 | Registration is closed on this server |
 | 409 | Not possible in the current state, such as matching a resume that is still processing |
+| 413 | The request is too large: 6 MB for uploads, 1 MB for everything else |
 | 415 | Wrong content type |
 | 429 | Too many requests; see the `Retry-After` header |
 
@@ -36,7 +38,9 @@ Set in `DEFAULT_THROTTLE_RATES` in `config/settings.py`. Only POST counts, so po
 |---|---|
 | Register | 10 per hour per IP address |
 | Log in and refresh, together | 10 per minute per IP address |
+| Wrong passwords | 20 per hour per account, from any address |
 | Password changes | 10 per hour per user |
+| Account deletion | 5 per hour per user |
 | Resume uploads | 20 per hour per user |
 | Job submissions | 30 per hour per user |
 | Starting an interview, or retrying its questions | 10 per hour per user |
@@ -54,6 +58,7 @@ Counters are kept in Redis. Behind a reverse proxy, set `NUM_PROXIES`; otherwise
 | `GET /auth/me` | Your profile |
 | `PATCH /auth/me` | Change your profile |
 | `POST /auth/password` | Change your password |
+| `POST /auth/me/delete` | Delete your account and everything in it |
 | `GET /resumes/` | List resumes |
 | `POST /resumes/` | Upload a resume |
 | `GET /resumes/{id}/` | Parsed data and skills |
@@ -70,6 +75,7 @@ Counters are kept in Redis. Behind a reverse proxy, set `NUM_PROXIES`; otherwise
 | `GET /interviews/` | List interviews |
 | `POST /interviews/` | Start an interview |
 | `GET /interviews/{id}/` | Progress, feedback and report |
+| `DELETE /interviews/{id}/` | Delete an interview |
 | `POST /interviews/{id}/retry/` | Try writing the questions again |
 | `POST /interviews/{id}/questions/{number}/answer/` | Answer a question |
 | `POST /interviews/{id}/questions/{number}/retry/` | Check a saved answer again |
@@ -246,4 +252,13 @@ A `null` score means "not scored", never zero. `is_final` is false while an answ
 
 ### Deleting
 
-`DELETE` returns 204 and hides the item from lists, details, search and matching, together with its comparisons and interviews. **It does not erase anything:** the database row and the uploaded resume file stay on the server, and there is no restore endpoint. Permanent erasure of personal data must be decided before a public deployment.
+`DELETE` returns 204 and erases permanently. There is no undo.
+
+| Deleting | Also erases |
+|---|---|
+| A resume | Its file, skills, comparisons and interviews |
+| A job | Its requirements, comparisons and interviews |
+| An interview | Its questions, answers and feedback |
+| The account | Everything above |
+
+`POST /auth/me/delete` with `{"password": "..."}` deletes the account and ends all its sessions.

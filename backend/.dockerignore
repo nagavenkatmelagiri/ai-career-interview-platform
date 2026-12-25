@@ -1,0 +1,11 @@
+# Only the listed folders and files enter the image, so secrets, uploads and tests cannot.
+*
+!ai
+!apps
+!config
+!core
+!requirements
+!requirements.txt
+!manage.py
+!healthcheck.py
+**/__pycache__

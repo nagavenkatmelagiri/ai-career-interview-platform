@@ -441,22 +441,23 @@ def test_deleted_items_disappear_everywhere(api, pair, index, path):
     assert api.post(url).status_code == 404
     assert api.get(url).status_code == 404
     assert api.get("/api/v1/matches/").json()["count"] == 0
-    item.refresh_from_db()
-    assert item.is_deleted and item.deleted_at
+    assert not type(item).objects.filter(pk=item.pk).exists()
+    assert not MatchAnalysis.objects.exists()
 
 
-def test_deleting_keeps_the_uploaded_file(api):
+def test_deleting_removes_the_uploaded_file(api, django_capture_on_commit_callbacks):
     resume_id = upload(api).json()["id"]
-    api.delete(f"/api/v1/resumes/{resume_id}/")
-    assert default_storage.exists(Resume.objects.get().storage_url)
+    path = Resume.objects.get().storage_url
+    with django_capture_on_commit_callbacks(execute=True):
+        api.delete(f"/api/v1/resumes/{resume_id}/")
+    assert not default_storage.exists(path)
 
 
 def test_a_resume_deleted_while_queued_is_not_processed(api):
     resume_id = upload(api).json()["id"]
     api.delete(f"/api/v1/resumes/{resume_id}/")
     process_resume(resume_id)
-    resume = Resume.objects.get()
-    assert (resume.status, resume.raw_text) == ("PENDING", None)
+    assert not Resume.objects.exists()
 
 
 # --- Documentation ------------------------------------------------------------
