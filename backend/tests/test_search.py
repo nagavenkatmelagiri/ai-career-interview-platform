@@ -1,6 +1,7 @@
 import pytest
 from django.contrib.auth import get_user_model
 from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from pgvector.django import CosineDistance
 
 from ai.embeddings.config import EMBEDDING_DIMENSION
@@ -69,17 +70,28 @@ def test_filtered_index_search_still_returns_every_match(users):
         Resume.objects.filter(user=owner, is_deleted=False)
         .order_by(CosineDistance("embedding", vector(1.0)))[:3]
     )
+    settings = "SELECT current_setting('enable_indexscan'), current_setting('hnsw.iterative_scan')"
     with connection.cursor() as cursor:
+        cursor.execute(settings)
+        before = cursor.fetchone()
         # A large table would make PostgreSQL choose the index without these.
         for option in ("enable_seqscan", "enable_bitmapscan", "enable_sort"):
             cursor.execute(f"SET LOCAL {option} = off")
         assert "resumes_embedding_hnsw" in plain.explain()
-        assert len(plain) < 3  # The problem: closer rows of another user use up the candidates.
+        # pgvector 1.0 turned iterative scans on by default, so switch them off to show the problem.
+        cursor.execute("SET LOCAL hnsw.iterative_scan = off")
+        assert len(plain) < 3  # Closer rows of another user use up the candidates.
+        cursor.execute("SET LOCAL hnsw.iterative_scan TO DEFAULT")
 
-        assert names(search_resumes(owner, "query", limit=3)) == ["mine 0", "mine 1", "mine 2"]
+        with CaptureQueriesContext(connection) as queries:
+            assert names(search_resumes(owner, "query", limit=3)) == ["mine 0", "mine 1", "mine 2"]
+        # Checked by name too: from pgvector 1.0 the default would hide a missing setting.
+        executed = [query["sql"] for query in queries]
+        assert "SET LOCAL hnsw.iterative_scan = strict_order" in executed
+        assert "SET LOCAL enable_indexscan = off" not in executed
 
-        cursor.execute("SELECT current_setting('enable_indexscan'), current_setting('hnsw.iterative_scan')")
-        assert cursor.fetchone() == ("on", "off")  # Later queries are unaffected.
+        cursor.execute(settings)
+        assert cursor.fetchone() == before  # Later queries are unaffected.
 
 
 def test_skill_search_ignores_deleted_skills_and_missing_vectors():

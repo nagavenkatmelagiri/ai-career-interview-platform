@@ -13,7 +13,8 @@ services:
   # 1. Persistence: PostgreSQL 16 + pgvector
   # --------------------------------------------------------------------------
   postgres-db:
-    image: pgvector/pgvector:pg16
+    # Pinned so that an update cannot change the database's pgvector or Debian version unnoticed.
+    image: pgvector/pgvector:0.8.6-pg16-bookworm@sha256:ccc6e83d6e35e931dc7c5def2022729d5a6c370318d099181995567ff1fb4d6b
     container_name: career-postgres
     restart: unless-stopped
     environment:
