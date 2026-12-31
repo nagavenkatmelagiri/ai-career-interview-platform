@@ -1,15 +1,10 @@
 import { BriefcaseBusiness } from "lucide-react";
-import { useRef, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router";
-import { toApiError } from "../api/errors";
-import { useCreateJob, useJobs } from "../api/jobs";
-import { focusFirstError, TextArea, TextField } from "../components/Field";
-import { Alert, Button, Card, EmptyState, ErrorState, LinkRow, Loading, PageHeader, Pagination, StatusBadge } from "../components/ui";
+import { useState } from "react";
+import { useJobs } from "../api/jobs";
+import { Badge, Card, EmptyState, ErrorState, LinkRow, Loading, PageHeader, Pagination } from "../components/ui";
 import { formatDate } from "../utils/format";
-import { checkJobText, checkLength, checkRequired, collectErrors, MAX_JOB_CHARS } from "../utils/validation";
 
 const PAGE_SIZE = 10;
-const EMPTY = { title: "", company: "", location: "", text: "" };
 
 export default function JobsPage() {
   const [page, setPage] = useState(1);
@@ -17,82 +12,26 @@ export default function JobsPage() {
 
   return (
     <>
-      <PageHeader title="Jobs" intro="Paste a job post to see what it asks for." />
-      <div className="grid items-start gap-5 lg:grid-cols-12">
-        <NewJobCard />
-        <Card title="Your jobs" className="lg:col-span-7">
-          {jobs.error && <ErrorState error={jobs.error} onRetry={() => void jobs.refetch()} />}
-          {jobs.isPending && <Loading />}
-          {jobs.data?.count === 0 && <EmptyState title="No jobs yet" icon={BriefcaseBusiness}>Add a job post to see which skills it asks for.</EmptyState>}
-          {jobs.data && jobs.data.count > 0 && (
-            <>
-              <ul>
-                {jobs.data.results.map((job) => (
-                  <LinkRow
-                    key={job.id} to={`/jobs/${job.id}`} icon={BriefcaseBusiness} title={job.title}
-                    detail={[job.company, job.location, `added ${formatDate(job.created_at)}`].filter(Boolean).join(" · ")}
-                    side={<StatusBadge status={job.status} ready={job.ready_to_match} />}
-                  />
-                ))}
-              </ul>
-              <Pagination page={page} pageSize={PAGE_SIZE} count={jobs.data.count} onChange={setPage} />
-            </>
-          )}
-        </Card>
-      </div>
+      <PageHeader title="Jobs" intro="Open a job to see what it asks for and compare it with your resume." />
+      <Card title="Open jobs">
+        {jobs.error && <ErrorState error={jobs.error} onRetry={() => void jobs.refetch()} />}
+        {jobs.isPending && <Loading />}
+        {jobs.data?.count === 0 && <EmptyState title="No open jobs yet" icon={BriefcaseBusiness}>New jobs appear here as soon as they are added.</EmptyState>}
+        {jobs.data && jobs.data.count > 0 && (
+          <>
+            <ul>
+              {jobs.data.results.map((job) => (
+                <LinkRow
+                  key={job.id} to={`/jobs/${job.id}`} icon={BriefcaseBusiness} title={job.title}
+                  detail={[job.company, job.location, `added ${formatDate(job.created_at)}`].filter(Boolean).join(" · ")}
+                  side={!job.is_shared && <Badge>Only you can see this</Badge>}
+                />
+              ))}
+            </ul>
+            <Pagination page={page} pageSize={PAGE_SIZE} count={jobs.data.count} onChange={setPage} />
+          </>
+        )}
+      </Card>
     </>
-  );
-}
-
-function NewJobCard() {
-  const form = useRef<HTMLFormElement>(null);
-  const [values, setValues] = useState(EMPTY);
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const create = useCreateJob();
-  const navigate = useNavigate();
-
-  const bind = (name: keyof typeof EMPTY) => ({
-    value: values[name],
-    onChange: (event: { target: { value: string } }) => setValues({ ...values, [name]: event.target.value }),
-    error: errors[name],
-  });
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const found = collectErrors({
-      title: checkRequired(values.title, "Enter a job title.") ?? checkLength(values.title, 200),
-      company: checkLength(values.company, 150),
-      location: checkLength(values.location, 150),
-      text: checkJobText(values.text),
-    });
-    setErrors(found);
-    if (Object.keys(found).length > 0) return focusFirstError(event.currentTarget);
-    create.mutate(values, {
-      onSuccess: (job) => navigate(`/jobs/${job.id}`),
-      onError: (error) => {
-        setErrors(toApiError(error).fieldErrors);
-        if (form.current) focusFirstError(form.current);
-      },
-    });
-  }
-
-  return (
-    <Card title="Add a job" className="lg:col-span-5">
-      <form ref={form} onSubmit={handleSubmit} noValidate className="space-y-4">
-        <TextField label="Job title" {...bind("title")} />
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-          <TextField label="Company (optional)" {...bind("company")} />
-          <TextField label="Location (optional)" {...bind("location")} />
-        </div>
-        <TextArea
-          label="Job description" rows={10} {...bind("text")}
-          hint={`Paste the text itself, because links are not opened. ${values.text.length.toLocaleString("en")} of ${MAX_JOB_CHARS.toLocaleString("en")} characters.`}
-        />
-        {create.error && <Alert tone="error">{create.error.message}</Alert>}
-        <Button type="submit" busy={create.isPending}>
-          Add job
-        </Button>
-      </form>
-    </Card>
   );
 }

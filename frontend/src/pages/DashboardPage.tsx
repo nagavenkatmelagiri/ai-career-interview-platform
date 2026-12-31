@@ -165,7 +165,7 @@ function GettingStarted({ resumes, jobs }: { resumes?: Page<Resume>; jobs?: Page
   const hasJob = jobs?.results.some((job) => job.ready_to_match) ?? false;
   const steps = [
     { title: "Upload your resume", text: "A PDF or DOCX. It is read in the background.", isDone: hasResume, to: "/resumes", action: "Upload a resume" },
-    { title: "Add a job post", text: "Paste its text to see what it asks for.", isDone: hasJob, to: "/jobs", action: "Add a job post" },
+    { title: "Choose a job", text: "See what each open job asks for.", isDone: hasJob, to: "/jobs", action: "See the jobs" },
     { title: "Compare the two", text: "See your score, your matches and your gaps.", isDone: false, to: "/matches", action: "Compare now" },
   ];
   const current = steps.findIndex((step) => !step.isDone);
@@ -191,7 +191,7 @@ function GettingStarted({ resumes, jobs }: { resumes?: Page<Resume>; jobs?: Page
 }
 
 function NextStep({ gap, jobCount, hasInterviews }: { gap?: GapSummary; jobCount: number; hasInterviews: boolean }) {
-  let step = { title: "Compare one more job", text: "Your compared jobs ask for nothing that is missing in your resume.", to: "/jobs", action: "Add a job post" };
+  let step = { title: "Compare one more job", text: "Your compared jobs ask for nothing that is missing in your resume.", to: "/jobs", action: "See the jobs" };
   if (gap) {
     const isRequired = gap.requiredBy.length > 0;
     const count = isRequired ? gap.requiredBy.length : gap.preferredBy.length;
@@ -221,7 +221,7 @@ function NextStep({ gap, jobCount, hasInterviews }: { gap?: GapSummary; jobCount
 
 const ACTIONS: { to: string; label: string; icon: LucideIcon }[] = [
   { to: "/resumes", label: "Upload a resume", icon: FileUp },
-  { to: "/jobs", label: "Add a job post", icon: BriefcaseBusiness },
+  { to: "/jobs", label: "See the jobs", icon: BriefcaseBusiness },
   { to: "/matches", label: "Compare a pair", icon: GitCompareArrows },
   { to: "/interviews/new", label: "Practise an interview", icon: MessagesSquare },
 ];

@@ -100,6 +100,21 @@ If analysis fails or cannot be queued, the error is logged and saved as `analysi
 - One vector represents a whole resume, so search ranks overall similarity and cannot point to a section.
 - Semantic search always returns the nearest results, even when nothing is relevant. `distance` shows how close they are.
 
+## Shared jobs
+
+`JobDescription.visibility` says who may use a job:
+
+| Value | Meaning |
+|---|---|
+| `PRIVATE` | Added by a user before jobs were shared. Only that user can see it |
+| `OPEN` | Added by an administrator. Every user can see and use it |
+| `CLOSED` | Taken off the list. People who used it can still read it and their reports |
+
+- `readable_jobs()`, `listed_jobs()` and `shared_jobs()` in `apps/jobs/services.py` hold these rules, and every view and `lock_ready_pair()` uses them. Comparisons and interviews still belong to one user each.
+- An administrator is an account with `is_staff`, which only `manage.py createsuperuser` sets. The `role` column gives no rights. The website shows the admin menu when `GET /auth/me` says `is_admin`, but the server checks every request itself.
+- A used job is never deleted, because that would erase other people's reports. Shared jobs also outlive the account of the administrator who added them.
+- An edit deletes the skills that were read and queues the analysis again. An analysis that began before the edit notices the new text and saves nothing.
+
 ## Job analysis
 
 `create_job()` in `apps/jobs/services.py` saves pasted text (up to 20,000 characters) and queues `jobs.analyze`. `ai/jobs/requirements.py` reads it with fixed rules and no LLM:
@@ -123,13 +138,13 @@ Some skills are offered as a choice, and any one of them meets the requirement:
 
 If one option is also clearly required on its own elsewhere, that settles the choice and the other options are dropped. Each option still has its own `JobSkill` row; the grouping is stored in `parsed_requirements["alternatives"]`. Removing a row removes that option.
 
-Jobs analyzed before this was added have no groups, so each skill counts separately. Completed jobs are not analyzed again; delete and resubmit a job to group its skills.
+Jobs analyzed before this was added have no groups, so each skill counts separately. Completed jobs are not analyzed again; change the text of a shared job to group its skills.
 
 Jobs have no status column. `job_status()` derives it from `parsed_requirements`: empty is pending, `{"error": {"code", "message"}}` is failed and anything else is complete. A retry keeps `JobSkill` rows and minimum years that a person entered. `manage.py analyze_jobs` retries pending and failed jobs.
 
 ## Match scoring
 
-`match_resume_to_job(user, resume_id, job_id)` in `apps/matching/services.py` returns a report and saves it; `get_match()` reads it back. It takes milliseconds, so it does not use Celery. Users can only match their own resumes with their own jobs; a job without an owner cannot be matched by anyone.
+`match_resume_to_job(user, resume_id, job_id)` in `apps/matching/services.py` returns a report and saves it; `get_match()` reads it back. It takes milliseconds, so it does not use Celery. Users can match only their own resumes, with an open job or a private one of their own.
 
 | Part | Points | Rule |
 |---|---|---|

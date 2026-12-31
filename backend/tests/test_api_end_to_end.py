@@ -2,6 +2,7 @@ import time
 
 import httpx
 import pytest
+from django.contrib.auth import get_user_model
 from django.db import connection
 
 from apps.jobs.tasks import analyze_job_task
@@ -40,10 +41,18 @@ def test_the_whole_flow_over_http(live_server, settings, tmp_path, monkeypatch):
                 task, "delay", lambda pk, task=task: task.apply_async([pk], queue=queue, expires=60))
 
         assert client.post("/auth/register", json=account).status_code == 201
-        client.headers["Authorization"] = f"Bearer {client.post('/auth/token', json=account).json()['access']}"
+
+        def login(who):
+            return {"Authorization": f"Bearer {client.post('/auth/token', json=who).json()['access']}"}
+
+        admin = {"email": "admin@example.com", "password": "Correct-horse-43"}
+        get_user_model().objects.create_superuser(username=admin["email"], **admin)
+        client.headers.update(login(account))
 
         resume = client.post("/resumes/", files={"file": ("cv.pdf", PDF.read_bytes(), "application/pdf")})
-        job = client.post("/jobs/", json={"title": "Backend Developer", "text": JOB.read_text(encoding="utf-8")})
+        job = client.post(
+            "/admin/jobs/", json={"title": "Backend Developer", "text": JOB.read_text(encoding="utf-8")},
+            headers=login(admin))
         assert (resume.status_code, job.status_code) == (201, 201)
         resume_id, job_id = resume.json()["id"], job.json()["id"]
         for path in (f"/resumes/{resume_id}/status/", f"/jobs/{job_id}/status/"):

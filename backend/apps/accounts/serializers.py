@@ -91,10 +91,13 @@ class RefreshSerializer(TokenRefreshSerializer):
 
 class ProfileSerializer(serializers.ModelSerializer):
     experience_level = serializers.ChoiceField(choices=InterviewDifficulty.choices, required=False)
+    is_admin = serializers.BooleanField(
+        source="is_staff", read_only=True, help_text="Whether this account may use the admin endpoints.")
 
     class Meta:
         model = User
-        fields = ["id", "email", "first_name", "last_name", "target_title", "experience_level", "date_joined"]
+        fields = ["id", "email", "first_name", "last_name", "target_title", "experience_level", "date_joined",
+                  "is_admin"]
         read_only_fields = ["email", "date_joined"]
 
 

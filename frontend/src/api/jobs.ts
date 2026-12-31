@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { http } from "./client";
 import { listStaleTime, pollInterval, pollOne } from "./polling";
-import type { Job, JobDetail, NewJob, Page, Processing } from "./types";
+import type { Job, JobDetail, Page, Processing } from "./types";
 
 export function useJobs(page = 1, pageSize = 10) {
   return useQuery({
@@ -28,14 +28,6 @@ export function useJob(id: string, status: Processing | undefined) {
     queryFn: async () => (await http.get<JobDetail>(`/jobs/${id}/`)).data,
     enabled: status !== undefined,
     placeholderData: keepPreviousData,
-  });
-}
-
-export function useCreateJob() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (job: NewJob) => (await http.post<Job>("/jobs/", job)).data,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["jobs", "list"] }),
   });
 }
 

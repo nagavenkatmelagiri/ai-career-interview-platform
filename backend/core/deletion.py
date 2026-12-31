@@ -47,7 +47,8 @@ def erase_account(user) -> None:
             return
         for resume in user.resumes.all():
             erase_resume(resume)
-        for job in user.job_descriptions.all():  # Jobs would otherwise stay behind without an owner.
+        # Private jobs would otherwise stay behind without an owner. Shared jobs do stay: other people use them.
+        for job in user.job_descriptions.filter(visibility="PRIVATE"):
             erase_job(job)
         folder = f"resumes/{user.pk}"
         user.delete()

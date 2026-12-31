@@ -1,6 +1,8 @@
 import { Route, Routes } from "react-router";
-import { RequireLogin, RequireLogout } from "./auth/guards";
+import { RequireAdmin, RequireLogin, RequireLogout } from "./auth/guards";
 import { FocusLayout, Layout } from "./components/Layout";
+import AdminJobPage from "./pages/AdminJobPage";
+import AdminJobsPage from "./pages/AdminJobsPage";
 import DashboardPage from "./pages/DashboardPage";
 import GapsPage from "./pages/GapsPage";
 import HistoryPage from "./pages/HistoryPage";
@@ -41,6 +43,10 @@ export function App() {
           <Route path="/interviews/new" element={<InterviewStartPage />} />
           <Route path="/interviews/:interviewId/report" element={<InterviewReportPage />} />
           <Route path="/profile" element={<ProfilePage />} />
+          <Route element={<RequireAdmin />}>
+            <Route path="/admin/jobs" element={<AdminJobsPage />} />
+            <Route path="/admin/jobs/:jobId" element={<AdminJobPage />} />
+          </Route>
           <Route path="*" element={<NotFoundPage />} />
         </Route>
         <Route element={<FocusLayout />}>

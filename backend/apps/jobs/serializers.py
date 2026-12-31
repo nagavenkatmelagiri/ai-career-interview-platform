@@ -1,7 +1,7 @@
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from apps.jobs.models import JobDescription
+from apps.jobs.models import JobDescription, JobVisibility
 from apps.jobs.requirements import job_requirements
 from apps.jobs.services import JobStatus, job_status
 from apps.resumes.serializers import ProcessingErrorSerializer
@@ -15,6 +15,11 @@ class JobCreateSerializer(serializers.Serializer):
         help_text="The pasted job description, up to 20,000 characters.", style={"base_template": "textarea.html"})
     company = serializers.CharField(required=False, allow_blank=True)
     location = serializers.CharField(required=False, allow_blank=True)
+
+
+class AdminJobWriteSerializer(JobCreateSerializer):
+    is_open = serializers.BooleanField(
+        required=False, help_text="Open jobs are shown to every user. The default for a new job is true.")
 
 
 class JobStatusSerializer(serializers.ModelSerializer):
@@ -33,7 +38,9 @@ class JobStatusSerializer(serializers.ModelSerializer):
     @extend_schema_field(ProcessingErrorSerializer(allow_null=True))
     def get_error(self, job):
         if job_status(job) is JobStatus.PENDING:
-            return stalled_error(job.updated_at)
+            if job.visibility == JobVisibility.PRIVATE:
+                return stalled_error(job.updated_at)
+            return stalled_error(job.updated_at, "Processing stopped before it was finished.")
         return job.parsed_requirements.get("error")
 
     def get_ready_to_match(self, job) -> bool:
@@ -41,8 +48,18 @@ class JobStatusSerializer(serializers.ModelSerializer):
 
 
 class JobListSerializer(JobStatusSerializer):
+    is_shared = serializers.SerializerMethodField(help_text="False for a job that only you can see.")
+    is_open = serializers.SerializerMethodField(help_text="False when nothing new can be started with the job.")
+
     class Meta(JobStatusSerializer.Meta):
-        fields = [*JobStatusSerializer.Meta.fields, "title", "company", "location", "created_at"]
+        fields = [
+            *JobStatusSerializer.Meta.fields, "title", "company", "location", "created_at", "is_shared", "is_open"]
+
+    def get_is_shared(self, job) -> bool:
+        return job.visibility != JobVisibility.PRIVATE
+
+    def get_is_open(self, job) -> bool:
+        return job.visibility != JobVisibility.CLOSED
 
 
 class RequirementSerializer(serializers.Serializer):

@@ -12,6 +12,11 @@ class InterviewDifficulty(models.TextChoices):
     SENIOR = 'SENIOR', 'Senior'
     STAFF_LEAD = 'STAFF_LEAD', 'Staff/Lead'
 
+class JobVisibility(models.TextChoices):
+    PRIVATE = 'PRIVATE', 'Private'  # Added by a user for themselves, before jobs were shared.
+    OPEN = 'OPEN', 'Open'  # Added by an administrator. Every user can see and use it.
+    CLOSED = 'CLOSED', 'Closed'  # The same, but nobody can start anything new with it.
+
 class JobDescription(TimeStampedUUIDModel):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='job_descriptions')
     title = models.CharField(max_length=200)
@@ -22,6 +27,7 @@ class JobDescription(TimeStampedUUIDModel):
         choices=InterviewDifficulty.choices,
         default=InterviewDifficulty.MID_LEVEL
     )
+    visibility = models.CharField(max_length=10, choices=JobVisibility.choices, default=JobVisibility.PRIVATE)
     
     raw_text = models.TextField()
     parsed_requirements = models.JSONField(blank=True, null=True)

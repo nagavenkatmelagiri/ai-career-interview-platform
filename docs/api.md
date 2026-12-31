@@ -42,7 +42,7 @@ Set in `DEFAULT_THROTTLE_RATES` in `config/settings.py`. Only POST counts, so po
 | Password changes | 10 per hour per user |
 | Account deletion | 5 per hour per user |
 | Resume uploads and retries, together | 20 per hour per user |
-| Job submissions | 30 per hour per user |
+| New jobs, by administrators | 30 per hour per user |
 | Starting an interview, or retrying its questions | 10 per hour per user |
 | Interview answers and repeated checks | 60 per hour per user |
 
@@ -65,11 +65,10 @@ Counters are kept in Redis. Behind a reverse proxy, set `NUM_PROXIES`; otherwise
 | `GET /resumes/{id}/status/` | Processing progress |
 | `POST /resumes/{id}/retry/` | Repeat the step that failed |
 | `DELETE /resumes/{id}/` | Delete a resume |
-| `GET /jobs/` | List jobs |
-| `POST /jobs/` | Submit a job description |
+| `GET /jobs/` | List the open jobs |
 | `GET /jobs/{id}/` | Text and requirements |
 | `GET /jobs/{id}/status/` | Analysis progress |
-| `DELETE /jobs/{id}/` | Delete a job |
+| `DELETE /jobs/{id}/` | Delete a job that you added yourself in an earlier version |
 | `POST /jobs/{id}/match/{resume_id}/` | Compare, or refresh an earlier comparison |
 | `GET /jobs/{id}/match/{resume_id}/` | Read the last comparison |
 | `GET /matches/` | List your comparisons |
@@ -81,6 +80,13 @@ Counters are kept in Redis. Behind a reverse proxy, set `NUM_PROXIES`; otherwise
 | `POST /interviews/{id}/questions/{number}/answer/` | Answer a question |
 | `POST /interviews/{id}/questions/{number}/retry/` | Check a saved answer again |
 | `POST /interviews/{id}/finish/` | Finish, also before the last question |
+| `GET /admin/jobs/` | List the shared jobs, open and closed |
+| `POST /admin/jobs/` | Add a shared job |
+| `GET /admin/jobs/{id}/` | Text, requirements and progress of a shared job |
+| `PATCH /admin/jobs/{id}/` | Change, open or close a shared job |
+| `DELETE /admin/jobs/{id}/` | Delete a shared job that nobody has used |
+
+The `/admin/` addresses answer 403 unless the account is an administrator.
 
 ### Accounts
 
@@ -102,7 +108,8 @@ Names are optional and other fields are ignored. Emails are stored in lower case
 ```json
 {
   "id": "1f912af0-…", "email": "priya@example.com", "first_name": "Priya", "last_name": "Sharma",
-  "target_title": "Backend Developer", "experience_level": "MID_LEVEL", "date_joined": "2026-12-23T08:09:11.402817Z"
+  "target_title": "Backend Developer", "experience_level": "MID_LEVEL", "date_joined": "2026-12-23T08:09:11.402817Z",
+  "is_admin": false
 }
 ```
 
@@ -156,19 +163,24 @@ The uploaded file itself cannot be downloaded.
 
 ### Jobs
 
-`POST /jobs/` takes pasted text of up to 20,000 characters. **Links are not opened.** `company` and `location` are optional.
+Administrators add jobs, and every user can see and use the open ones. `POST /admin/jobs/` takes JSON with pasted text of up to 20,000 characters. **Links are not opened.** `company`, `location` and `is_open` (default true) are optional.
 
 ```json
 {"title": "Backend Developer", "text": "Requirements\n- Python\n- PostgreSQL or MySQL\n- 3+ years of experience", "company": "Northwind"}
 ```
 
-It returns 201 with `id`, `status`, `error`, `ready_to_match`, `title`, `company`, `location` and `created_at`. `GET /jobs/{id}/` adds `text`, `minimum_years` (`null` if not stated) and `requirements`:
+It returns 201 with `id`, `status`, `error`, `ready_to_match`, `title`, `company`, `location`, `created_at`, `is_shared` and `is_open`. `GET /jobs/{id}/` adds `text`, `minimum_years` (`null` if not stated) and `requirements`:
 
 ```json
 {"name": "PostgreSQL or MySQL", "options": ["PostgreSQL", "MySQL"], "is_required": true, "assumed_required": false, "source": "PostgreSQL or MySQL"}
 ```
 
 Any one of the `options` meets the requirement. `assumed_required` is true when the text does not say whether the skill is required.
+
+- `GET /jobs/` lists a shared job once its analysis is complete. It also lists jobs that the user added before jobs were shared; for those, `is_shared` is false and nobody else can see them, not even an administrator.
+- `PATCH /admin/jobs/{id}/` takes only the fields that change. A new title or text is analyzed again, and so is a job whose last analysis failed or stopped. Saved comparisons and interviews stay as they are.
+- A closed job (`is_open` false) leaves the list. People who have used it can still read it and their reports, but a new comparison or interview gets `job_closed` (409).
+- A job that anybody has compared or practised with cannot be deleted (`job_in_use`, 409). Close it instead.
 
 ### Matching
 
@@ -202,7 +214,7 @@ Any one of the `options` meets the requirement. `assumed_required` is true when 
 
 - **A `null` score means "not assessed"**, not zero. `notes` says why.
 - `related_skills` are gaps where the person has a similar skill. They earn no points.
-- Codes: `resume_processing`, `resume_failed`, `job_processing` and `job_failed` (409); `not_found` and `match_not_found` (404).
+- Codes: `resume_processing`, `resume_failed`, `job_processing`, `job_failed` and `job_closed` (409); `not_found` and `match_not_found` (404).
 
 `GET /matches/` lists the saved comparisons, one for each resume and job, newest first. Deleted resumes and jobs are left out. Each row has the ids, `resume_name`, `job_title`, `company`, `compared_at`, `overall_score`, `parts` as above, and `gaps` without source lines:
 
@@ -273,6 +285,6 @@ A `null` score means "not scored", never zero. `is_final` is false while an answ
 | A resume | Its file, skills, comparisons and interviews |
 | A job | Its requirements, comparisons and interviews |
 | An interview | Its questions, answers and feedback |
-| The account | Everything above |
+| The account | Everything above. Shared jobs stay, because other people use them |
 
 `POST /auth/me/delete` with `{"password": "..."}` deletes the account and ends all its sessions.
