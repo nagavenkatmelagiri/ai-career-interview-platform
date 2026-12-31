@@ -1,0 +1,42 @@
+name: Docker
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      COMPOSE_FILE: docker-compose.production.yml
+      COMPOSE_ENV_FILES: .env.production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Make settings for this temporary machine
+        run: |
+          for name in SECRET_KEY POSTGRES_PASSWORD APP_DB_PASSWORD REDIS_PASSWORD; do
+            echo "$name=$(openssl rand -hex 32)"
+          done > .env.production
+          printf 'ALLOWED_HOSTS=localhost\nHTTPS=False\nNUM_PROXIES=1\n' >> .env.production
+      - name: Build both images
+        run: docker compose build
+      - name: Start everything and wait until it is healthy
+        run: docker compose up --detach --no-build --wait --wait-timeout 300
+      - name: Open the website and the API
+        run: |
+          curl --fail --silent --show-error http://localhost:8080/ | grep '<div id="root">'
+          curl --fail --silent --show-error http://localhost:8080/api/health/
+      - name: Show the logs
+        if: failure()
+        run: docker compose ps --all; docker compose logs --tail 100
