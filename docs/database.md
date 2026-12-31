@@ -13,6 +13,7 @@ PostgreSQL 16 with pgvector, accessed through the Django ORM. The models in `bac
 | `matching_matchanalysis` | Scores and skill gaps for a resume and job |
 | `interviews_interviewsession` | Mock interview and overall scores |
 | `interviews_interviewturn` | One question, answer and its evaluation |
+| `applications_application` | One person's application for a shared job, with the resume and the status |
 | `practice_practicequestion` | Multiple-choice questions of the practice tests |
 | `practice_practicetest` | One person's test: a copy of its questions, the answers and the score |
 
@@ -68,6 +69,10 @@ The columns for communication, technical depth, audio, duration and `feedback_su
 ## Migrations
 
 Django migrations own all application tables. The first `skills` migration also enables pgvector, so new and test databases work without manual setup. `database/schema.sql` only enables extensions when Docker creates a new volume.
+
+## Applications
+
+An `applications_application` row links a person, a resume and a shared job, once for each person and job (`uq_application_user_job`). It holds only the status. The match score and the interview result are read from their own tables, so they are never copied. The row goes with the resume or the account. A job with applications is not deleted.
 
 ## Practice tests
 

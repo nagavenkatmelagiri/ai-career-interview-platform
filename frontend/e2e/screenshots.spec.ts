@@ -1,7 +1,7 @@
 // Takes pictures of every page with invented data. Runs only when SCREENSHOT_DIR is set.
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { addJob, answerQuestion, chooseInAccountMenu, clearRateLimits, compare, newAccount, openPage, readJob, register, startInterview, uploadResume } from "./helpers";
+import { addJob, answerQuestion, chooseInAccountMenu, clearRateLimits, compare, newAccount, openAsAdmin, openPage, readJob, register, startInterview, uploadResume } from "./helpers";
 
 const folder = process.env.SCREENSHOT_DIR;
 test.skip(!folder, "Set SCREENSHOT_DIR to take screenshots");
@@ -37,14 +37,14 @@ async function technicalAnswer(page: Page): Promise<string> {
 }
 
 test("screenshots", async ({ page }) => {
-  async function capture(name: string) {
-    await expect(page.locator("main [role=status]", { hasText: "Loading" })).toHaveCount(0);
+  async function capture(name: string, view = page) {
+    await expect(view.locator("main [role=status]", { hasText: "Loading" })).toHaveCount(0);
     for (const [size, viewport] of Object.entries({ desktop: DESKTOP, phone: PHONE })) {
-      await page.setViewportSize(viewport);
-      await page.waitForTimeout(400);
-      await page.screenshot({ path: path.join(folder ?? "", `${name}-${size}.png`), fullPage: true, animations: "disabled" }); // Shows the end of each animation.
+      await view.setViewportSize(viewport);
+      await view.waitForTimeout(400);
+      await view.screenshot({ path: path.join(folder ?? "", `${name}-${size}.png`), fullPage: true, animations: "disabled" }); // Shows the end of each animation.
     }
-    await page.setViewportSize(DESKTOP);
+    await view.setViewportSize(DESKTOP);
   }
 
   await page.goto("/");
@@ -66,6 +66,12 @@ test("screenshots", async ({ page }) => {
   await page.getByRole("link", { name: "Backend Developer" }).first().click();
   await compare(page);
   await capture("6-match-results");
+  await page.getByRole("link", { name: /^Apply for/ }).click();
+  await expect(page.getByRole("button", { name: "Send application" })).toBeVisible();
+  await capture("13-apply");
+  await page.getByRole("button", { name: "Send application" }).click();
+  await expect(page.getByText("Applied", { exact: true })).toBeVisible();
+  await capture("13-applications");
   await startInterview(page, "Mixed", 3);
   await capture("10-interview-question");
   await answerQuestion(page, await technicalAnswer(page));
@@ -94,6 +100,13 @@ test("screenshots", async ({ page }) => {
     await openPage(page, link);
     await capture(name);
   }
+  const boss = await openAsAdmin(page.context().browser()!);
+  await openPage(boss, "Applicants");
+  await expect(boss.getByRole("link", { name: "Maya" }).first()).toBeVisible();
+  await capture("14-applicants", boss);
+  await boss.getByRole("link", { name: "Maya" }).first().click();
+  await expect(boss.getByRole("heading", { name: "Fit for the job" })).toBeVisible();
+  await capture("14-applicant", boss);
   await chooseInAccountMenu(page, "Profile and settings");
   await capture("9-profile");
   await chooseInAccountMenu(page, "Dark theme");

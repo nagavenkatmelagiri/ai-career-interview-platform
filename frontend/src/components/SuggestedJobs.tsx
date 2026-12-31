@@ -4,6 +4,7 @@ import { useNavigate } from "react-router";
 import { useCompare, useSuggestedJobs } from "../api/matches";
 import type { SuggestedJob } from "../api/types";
 import { plural } from "../utils/format";
+import { ApplyLink } from "./ApplyLink";
 import { Ring } from "./Meter";
 import { Alert, Badge, Button, ButtonLink, Card, EmptyState, ErrorState, Loading, TextLink } from "./ui";
 
@@ -84,7 +85,8 @@ function JobItem({ job, resumeId, busy, onOpen }: {
           ? <SkillLine label="Required, not found" skills={job.missing_required} tone="warning" />
           : <p className="text-sm text-ink-2">Every required skill was found in your resume.</p>}
         {!job.experience.startsWith("Not assessed") && <p className="text-sm text-ink-2">{job.experience}</p>}
-        <div className="flex flex-wrap gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <ApplyLink job={{ id: job.job_id, title: job.title }} resumeId={resumeId} />
           <Button color="secondary" busy={busy} aria-label={`See the full match for ${job.title}`} onClick={onOpen}>
             See the full match
           </Button>

@@ -65,6 +65,7 @@ INSTALLED_APPS = [
     'apps.matching',
     'apps.interviews',
     'apps.practice',
+    'apps.applications',
     'apps.career',
 ]
 
@@ -170,6 +171,7 @@ REST_FRAMEWORK = {
         'interview_start': '10/hour',
         'interview_answer': '60/hour',
         'practice_start': '60/hour',
+        'job_apply': '30/hour',
     },
     # Number of trusted proxies in front of Django. With 0, the X-Forwarded-For header is
     # ignored, so a client cannot avoid the limits by inventing addresses.
@@ -198,6 +200,7 @@ SPECTACULAR_SETTINGS = {
         'InterviewTypeChoiceEnum': ['TECHNICAL', 'BEHAVIORAL', 'MIXED'],
         'InterviewStateEnum': 'apps.interviews.state.InterviewState',
         'QuestionStateEnum': 'apps.interviews.state.QuestionState',
+        'ApplicationStatusEnum': 'apps.applications.models.ApplicationStatus',
     },
     'SWAGGER_UI_SETTINGS': {'persistAuthorization': True},
 }

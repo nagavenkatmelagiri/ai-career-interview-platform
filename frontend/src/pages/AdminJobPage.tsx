@@ -7,7 +7,7 @@ import { JobForm } from "../components/JobForm";
 import { ProcessingNotice } from "../components/ProcessingNotice";
 import { RequirementsCard } from "../components/RequirementsCard";
 import { useToast } from "../components/toast-context";
-import { Badge, Button, Card, ErrorState, Loading, PageHeader, StatusBadge } from "../components/ui";
+import { Badge, Button, ButtonLink, Card, ErrorState, Loading, PageHeader, StatusBadge } from "../components/ui";
 import { formatDate } from "../utils/format";
 
 /** Administrators only: change, open, close or delete a shared job. */
@@ -38,6 +38,7 @@ export default function AdminJobPage() {
           </span>
         }
       >
+        <ButtonLink color="secondary" to={`/admin/applications?job=${jobId}`}>Applicants</ButtonLink>
         <Button
           color="secondary" busy={toggle.isPending}
           onClick={() => toggle.mutate({ is_open: !is_open }, { onSuccess: () => showToast(is_open ? "Job closed" : "Job opened") })}

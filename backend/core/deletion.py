@@ -18,7 +18,7 @@ def remove_file(path: str) -> bool:
 
 
 def erase_resume(resume) -> None:
-    """Erase a resume with its file, skills, comparisons and interviews."""
+    """Erase a resume with its file, skills, comparisons, interviews and applications."""
     with transaction.atomic():
         resume = type(resume).objects.select_for_update().filter(pk=resume.pk).first()
         if resume is None:

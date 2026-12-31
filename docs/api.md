@@ -46,6 +46,7 @@ Set in `DEFAULT_THROTTLE_RATES` in `config/settings.py`. Only POST counts, so po
 | Starting an interview, or retrying its questions | 10 per hour per user |
 | Interview answers and repeated checks | 60 per hour per user |
 | Starting a practice test | 60 per hour per user |
+| Applying for a job | 30 per hour per user |
 
 Counters are kept in Redis. Behind a reverse proxy, set `NUM_PROXIES`; otherwise all visitors share the proxy's address and one limit.
 
@@ -74,6 +75,9 @@ Counters are kept in Redis. Behind a reverse proxy, set `NUM_PROXIES`; otherwise
 | `POST /jobs/{id}/match/{resume_id}/` | Compare, or refresh an earlier comparison |
 | `GET /jobs/{id}/match/{resume_id}/` | Read the last comparison |
 | `GET /matches/` | List your comparisons |
+| `GET /applications/` | List your applications |
+| `POST /applications/` | Apply for an open job |
+| `DELETE /applications/{id}/` | Withdraw an application |
 | `GET /interviews/` | List interviews |
 | `POST /interviews/` | Start an interview |
 | `GET /interviews/{id}/` | Progress, feedback and report |
@@ -91,6 +95,9 @@ Counters are kept in Redis. Behind a reverse proxy, set `NUM_PROXIES`; otherwise
 | `GET /admin/jobs/{id}/` | Text, requirements and progress of a shared job |
 | `PATCH /admin/jobs/{id}/` | Change, open or close a shared job |
 | `DELETE /admin/jobs/{id}/` | Delete a shared job that nobody has used |
+| `GET /admin/applications/` | List applicants; `?job={id}` shows one job, best match first, and `?status=` one status |
+| `GET /admin/applications/{id}/` | One applicant with the resume they sent |
+| `PATCH /admin/applications/{id}/` | Change the `status` |
 | `GET /admin/questions/` | List the practice questions; `?area=DATABASE` shows one area |
 | `POST /admin/questions/` | Add a question |
 | `GET /admin/questions/{id}/` | Read a question |
@@ -247,6 +254,14 @@ Any one of the `options` meets the requirement. `assumed_required` is true when 
 
 [Match scoring](architecture.md#match-scoring) explains how points are calculated.
 
+### Applications
+
+`POST /applications/` takes `{"resume_id", "job_id"}`. The job must be an open shared one, and the resume ready. It also saves the comparison, so the applicant can read the report behind the score that administrators see. A person has one application for each job: a second one gets `already_applied` (409). Other codes are `not_shared` (409) and the ones for matching.
+
+`status` is `APPLIED`, `SHORTLISTED` or `REJECTED`. Only administrators change it, in any direction, so a mistake can be undone. After withdrawing, a person can apply again.
+
+Administrators also get `name`, `email`, `match_score`, `interview_score` and `interview_completed_at`. The last two belong to the latest finished practice interview for that job. A `null` score with a date means that nothing in it was scored. One applicant also has `resume` (`file_name`, `parsed_data`, `skills`), `matched_skills` and `missing_required`.
+
 ### Interviews
 
 `POST /interviews/` returns 201. `interview_type` is `TECHNICAL`, `BEHAVIORAL` or `MIXED` (default), and `question_count` is 3 to 8 (default 5). The resume and job must be ready to match.
@@ -326,7 +341,7 @@ A question for `POST /admin/questions/` has `area`, `topic`, `text`, four differ
 
 | Deleting | Also erases |
 |---|---|
-| A resume | Its file, skills, comparisons and interviews |
+| A resume | Its file, skills, comparisons, interviews and applications |
 | A job | Its requirements, comparisons and interviews |
 | An interview | Its questions, answers and feedback |
 | The account | Everything above, and its practice tests. Shared jobs stay, because other people use them |

@@ -211,7 +211,7 @@ function DeleteAccount() {
   return (
     <>
       <p className="mb-4 text-ink-2">
-        This erases your profile, resumes with their files, jobs, match reports and interviews.
+        This erases your profile, resumes with their files, jobs, applications, match reports and interviews.
       </p>
       <Button color="dangerOutline" onClick={() => setIsConfirming(true)}>
         <Trash2 aria-hidden="true" />

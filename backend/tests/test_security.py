@@ -25,6 +25,7 @@ from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 from ai.parsing import isolated
 from ai.parsing.errors import ResumeParseError
 from ai.parsing.isolated import parse_resume_isolated
+from apps.applications.models import Application
 from apps.interviews.models import InterviewSession, InterviewTurn
 from apps.jobs.models import JobDescription
 from apps.jobs.tasks import analyze_job_task
@@ -80,13 +81,14 @@ def own_everything(user):
     interview = InterviewSession.objects.create(user=user, resume=resume, job_description=job)
     InterviewTurn.objects.create(session=interview, turn_order=1, question_text="What is a tuple?")
     test = PracticeTest.objects.create(user=user, area="DATABASE", questions=[])
+    application = Application.objects.create(user=user, resume=resume, job_description=job)
     return {
-        "resume_id": resume.pk, "job_id": job.pk, "interview_id": interview.pk, "match": match.pk, "test_id": test.pk}
+        "application_id": application.pk, "resume_id": resume.pk, "job_id": job.pk, "interview_id": interview.pk, "match": match.pk, "test_id": test.pk}
 
 
 def counts():
     return [model.objects.count() for model in (
-        Resume, JobDescription, MatchAnalysis, InterviewSession, InterviewTurn, PracticeTest)]
+        Resume, JobDescription, MatchAnalysis, InterviewSession, InterviewTurn, PracticeTest, Application)]
 
 
 # --- Tokens -------------------------------------------------------------------
@@ -163,6 +165,7 @@ OBJECT_REQUESTS = [
         "/api/v1/interviews/{interview_id}/finish/": ("post",),
         "/api/v1/interviews/{interview_id}/questions/1/answer/": ("post",),
         "/api/v1/interviews/{interview_id}/questions/1/retry/": ("post",),
+        "/api/v1/applications/{application_id}/": ("delete",),
         "/api/v1/practice-tests/{test_id}/": ("get",),
         "/api/v1/practice-tests/{test_id}/submit/": ("post",),
     }.items() for method in methods]
@@ -173,6 +176,8 @@ def test_every_object_address_is_covered():
 
     known = {path.replace("{", "<uuid:").replace("}", ">").replace("/1/", "/<int:number>/")
              for _, path in OBJECT_REQUESTS}
+    # Any administrator may read these. test_applications.py checks who else may not.
+    known.add("/api/v1/admin/applications/<uuid:application_id>/")
     known.add("/api/v1/admin/questions/<uuid:question_id>/")  # Not personal. test_practice.py checks who may use it.
     assert {path for path in _api_paths() if "<" in path} == known
 
@@ -189,7 +194,7 @@ def test_another_persons_objects_look_like_they_do_not_exist(people, monkeypatch
         response = getattr(stranger, method)(path.format(**ids), body if method == "post" else None, format="json")
         assert response.status_code == 404, (method, path, response.content)
     assert counts() == before
-    for name in ("resumes", "jobs", "matches", "interviews", "practice-tests"):
+    for name in ("resumes", "jobs", "matches", "interviews", "practice-tests", "applications"):
         assert stranger.get(f"/api/v1/{name}/").json()["count"] == 0
 
 
@@ -384,7 +389,7 @@ def test_every_scope_has_a_limit():
     rates = ScopedRateThrottle.THROTTLE_RATES
     assert set(rates) == {
         "register", "login", "login_failures", "password_change", "account_delete", "resume_upload", "job_submit",
-        "interview_start", "interview_answer", "practice_start"}
+        "interview_start", "interview_answer", "practice_start", "job_apply"}
     assert all(rates.values())
 
 
