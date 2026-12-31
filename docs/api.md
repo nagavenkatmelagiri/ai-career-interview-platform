@@ -45,6 +45,7 @@ Set in `DEFAULT_THROTTLE_RATES` in `config/settings.py`. Only POST counts, so po
 | New jobs, by administrators | 30 per hour per user |
 | Starting an interview, or retrying its questions | 10 per hour per user |
 | Interview answers and repeated checks | 60 per hour per user |
+| Starting a practice test | 60 per hour per user |
 
 Counters are kept in Redis. Behind a reverse proxy, set `NUM_PROXIES`; otherwise all visitors share the proxy's address and one limit.
 
@@ -80,11 +81,19 @@ Counters are kept in Redis. Behind a reverse proxy, set `NUM_PROXIES`; otherwise
 | `POST /interviews/{id}/questions/{number}/answer/` | Answer a question |
 | `POST /interviews/{id}/questions/{number}/retry/` | Check a saved answer again |
 | `POST /interviews/{id}/finish/` | Finish, also before the last question |
+| `GET /practice-tests/` | List your practice tests, unfinished ones first |
+| `POST /practice-tests/` | Start a practice test, or continue the unfinished one |
+| `GET /practice-tests/{id}/` | Questions, and the solutions once submitted |
+| `POST /practice-tests/{id}/submit/` | Submit all answers and see the result |
 | `GET /admin/jobs/` | List the shared jobs, open and closed |
 | `POST /admin/jobs/` | Add a shared job |
 | `GET /admin/jobs/{id}/` | Text, requirements and progress of a shared job |
 | `PATCH /admin/jobs/{id}/` | Change, open or close a shared job |
 | `DELETE /admin/jobs/{id}/` | Delete a shared job that nobody has used |
+| `GET /admin/questions/` | List the practice questions; `?area=DATABASE` shows one area |
+| `POST /admin/questions/` | Add a question |
+| `GET /admin/questions/{id}/` | Read a question |
+| `PATCH /admin/questions/{id}/` | Change a question, or switch it on or off |
 
 The `/admin/` addresses answer 403 unless the account is an administrator.
 
@@ -276,6 +285,27 @@ Every interview endpoint answers with the whole interview. Shortened example aft
 
 A `null` score means "not scored", never zero. `is_final` is false while an answer is unchecked. [Interview practice](architecture.md#interview-practice) explains the score.
 
+### Practice tests
+
+`POST /practice-tests/` with `{"area": "APTITUDE"}` or `{"area": "DATABASE"}` returns 201 with 10 random questions. If the person has an unfinished test in that area, it returns 200 with that one.
+
+```json
+{
+  "id": "…", "area": "DATABASE", "question_count": 10, "score": null,
+  "created_at": "…", "submitted_at": null,
+  "questions": [{
+    "number": 1, "topic": "Joins", "text": "…", "options": ["…", "…", "…", "…"],
+    "chosen": null, "correct": null, "explanation": null
+  }]
+}
+```
+
+`POST /practice-tests/{id}/submit/` takes JSON with one entry for each question: the position of the chosen option, from 0, or `null` for an empty answer, such as `{"answers": [2, 0, null, 1, 3, 0, 0, 2, 1, null]}`. It returns the same shape with `score`, `chosen`, `correct` and `explanation` filled in. The three solution fields stay `null` before that.
+
+Codes: `wrong_answer_count` (400); `not_enough_questions` and `already_submitted` (409).
+
+A question for `POST /admin/questions/` has `area`, `topic`, `text`, four different `options`, `correct` (a position from 0), `explanation` and optionally `is_active`. Questions are switched off, not deleted. Changes do not affect tests that were already started.
+
 ### Deleting
 
 `DELETE` returns 204 and erases permanently. There is no undo.
@@ -285,6 +315,6 @@ A `null` score means "not scored", never zero. `is_final` is false while an answ
 | A resume | Its file, skills, comparisons and interviews |
 | A job | Its requirements, comparisons and interviews |
 | An interview | Its questions, answers and feedback |
-| The account | Everything above. Shared jobs stay, because other people use them |
+| The account | Everything above, and its practice tests. Shared jobs stay, because other people use them |
 
 `POST /auth/me/delete` with `{"password": "..."}` deletes the account and ends all its sessions.

@@ -1,4 +1,4 @@
-import type { ExperienceLevel, InterviewType, Points, ScoreParts } from "../api/types";
+import type { ExperienceLevel, InterviewType, Points, PracticeArea, ScoreParts } from "../api/types";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 const dateTimeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -51,6 +51,11 @@ export const INTERVIEW_TYPES: Record<InterviewType, string> = {
   MIXED: "Mixed",
   TECHNICAL: "Technical",
   BEHAVIORAL: "Behavioural",
+};
+
+export const PRACTICE_AREAS: Record<PracticeArea, string> = {
+  APTITUDE: "Aptitude",
+  DATABASE: "Database",
 };
 
 /** The server's message, except for the one that assumes the AI model runs on the same computer as the website. */

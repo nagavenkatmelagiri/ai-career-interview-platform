@@ -3,6 +3,8 @@ import { RequireAdmin, RequireLogin, RequireLogout } from "./auth/guards";
 import { FocusLayout, Layout } from "./components/Layout";
 import AdminJobPage from "./pages/AdminJobPage";
 import AdminJobsPage from "./pages/AdminJobsPage";
+import AdminQuestionPage from "./pages/AdminQuestionPage";
+import AdminQuestionsPage from "./pages/AdminQuestionsPage";
 import DashboardPage from "./pages/DashboardPage";
 import GapsPage from "./pages/GapsPage";
 import HistoryPage from "./pages/HistoryPage";
@@ -16,6 +18,8 @@ import LandingPage from "./pages/LandingPage";
 import LoginPage from "./pages/LoginPage";
 import MatchPage from "./pages/MatchPage";
 import NotFoundPage from "./pages/NotFoundPage";
+import PracticePage from "./pages/PracticePage";
+import PracticeTestPage from "./pages/PracticeTestPage";
 import ProfilePage from "./pages/ProfilePage";
 import RegisterPage from "./pages/RegisterPage";
 import ResumePage from "./pages/ResumePage";
@@ -42,15 +46,19 @@ export function App() {
           <Route path="/interviews" element={<InterviewsPage />} />
           <Route path="/interviews/new" element={<InterviewStartPage />} />
           <Route path="/interviews/:interviewId/report" element={<InterviewReportPage />} />
+          <Route path="/practice" element={<PracticePage />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route element={<RequireAdmin />}>
             <Route path="/admin/jobs" element={<AdminJobsPage />} />
             <Route path="/admin/jobs/:jobId" element={<AdminJobPage />} />
+            <Route path="/admin/questions" element={<AdminQuestionsPage />} />
+            <Route path="/admin/questions/:questionId" element={<AdminQuestionPage />} />
           </Route>
           <Route path="*" element={<NotFoundPage />} />
         </Route>
         <Route element={<FocusLayout />}>
           <Route path="/interviews/:interviewId" element={<InterviewPage />} />
+          <Route path="/practice/:testId" element={<PracticeTestPage />} />
         </Route>
       </Route>
     </Routes>

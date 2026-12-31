@@ -227,3 +227,13 @@ flowchart LR
 - **Windows workers** need `--pool=solo` or `--pool=threads`. Neither enforces Celery time limits, so tasks must set their own I/O timeouts, and resumes are read in a separate process that can be stopped.
 - **The embedding model truncates input at 256 tokens**, so long documents must be split before embedding.
 - **Use `qwen3:8b`, not `qwen3:4b`.** The installed 4b build ignores `think: false` for plain-text prompts and mixes its reasoning into the answer.
+
+## Practice tests
+
+`apps/practice/` holds multiple-choice tests about aptitude and databases. A test has 10 random questions of one area, 4 options each and no time limit.
+
+- The questions are a fixed list, not written by a model, because a model can mark a wrong option as right. Administrators add, change and switch off questions.
+- The server marks a test. The right answers and explanations are not in any response until the test is submitted, and a test can be submitted once.
+- The options are shuffled for each test. Empty answers count as wrong.
+- Answers stay in the browser tab until the whole test is submitted, so a person can move between the questions and change them.
+- An unfinished test is continued, not replaced, when the person starts the same area again.

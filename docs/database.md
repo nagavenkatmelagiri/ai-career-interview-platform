@@ -13,6 +13,8 @@ PostgreSQL 16 with pgvector, accessed through the Django ORM. The models in `bac
 | `matching_matchanalysis` | Scores and skill gaps for a resume and job |
 | `interviews_interviewsession` | Mock interview and overall scores |
 | `interviews_interviewturn` | One question, answer and its evaluation |
+| `practice_practicequestion` | Multiple-choice questions of the practice tests |
+| `practice_practicetest` | One person's test: a copy of its questions, the answers and the score |
 
 Every domain table has a UUID primary key plus `created_at`, `updated_at`, `is_deleted` and `deleted_at`. Deleting erases rows. `is_deleted` marks rows that earlier versions only hid; queries still leave them out, and `manage.py erase_leftovers` lists them.
 
@@ -66,3 +68,9 @@ The columns for communication, technical depth, audio, duration and `feedback_su
 ## Migrations
 
 Django migrations own all application tables. The first `skills` migration also enables pgvector, so new and test databases work without manual setup. `database/schema.sql` only enables extensions when Docker creates a new volume.
+
+## Practice tests
+
+`backend/apps/practice/data/questions.json` holds the 80 starter questions. `manage.py load_questions` adds the ones that are missing, matching on `code`. It never changes a question that is already in the database, so an administrator's edits are kept. Questions that administrators add have no `code`.
+
+A `practice_practicetest` row keeps its own copy of the questions, with the options in the order that this person saw. Later edits therefore do not change a test. `submitted_at` and `score` are empty until the test is submitted, and a person has at most one unfinished test in each area (`uq_open_practice_test`).
