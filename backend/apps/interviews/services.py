@@ -10,10 +10,11 @@ from kombu.exceptions import OperationalError
 from ai.interviews.text import remove_contact_details
 from ai.interviews.topics import Topic, TopicKind, choose_behavioural, choose_technical
 from ai.parsing.clean import clean_text
-from apps.interviews.models import InterviewSession, InterviewStatus, InterviewTurn, InterviewType
+from apps.interviews.models import InterviewSession, InterviewStatus, InterviewTurn, InterviewType, JobQuestion
 from apps.interviews.state import (
     InterviewState, QuestionState, interview_state, new_work, question_state, tally)
 from apps.jobs.models import InterviewDifficulty, JobDescription
+from apps.jobs.services import shared_jobs
 from apps.matching.services import MatchError, compare, lock_ready_pair
 from apps.resumes.models import Resume
 from apps.skills.models import SkillCategory
@@ -21,6 +22,7 @@ from apps.skills.models import SkillCategory
 logger = logging.getLogger(__name__)
 
 MIN_QUESTIONS, MAX_QUESTIONS, DEFAULT_QUESTIONS = 3, 8, 5
+MAX_JOB_QUESTIONS = 20
 MAX_ANSWER_CHARS = 3_000  # About 500 words. Also keeps prompts inside the model's context.
 TYPES = (InterviewType.TECHNICAL, InterviewType.BEHAVIORAL, InterviewType.MIXED)
 _QUEUE_DOWN = {"code": "queue_unavailable", "message": "Processing is unavailable. Please try again later."}
@@ -68,7 +70,7 @@ def start_interview(
                 return earlier, False
 
         report = compare(resume, job)
-        plan = _plan(resume, report, interview_type, question_count)
+        plan = _plan(resume, job, report, interview_type, question_count)
         gaps = sorted(
             report["related_skills"] + report["missing_skills"], key=lambda gap: not gap["is_required"])
         session = InterviewSession.objects.create(
@@ -89,15 +91,21 @@ def _planned_count(session: InterviewSession) -> int:
     return len(plan["technical"]) + len(plan["behavioural"])
 
 
-def _plan(resume: Resume, report: dict, interview_type: str, count: int) -> dict:
-    """Choose the topics now, so the model only has to word the questions."""
+def _plan(resume: Resume, job: JobDescription, report: dict, interview_type: str, count: int) -> dict:
+    """Choose the topics now, so the model only has to word the questions.
+
+    The administrator's questions for the job take the places first. The plan copies them, so a later
+    change does not affect this interview.
+    """
     technical = {
         InterviewType.TECHNICAL: count, InterviewType.BEHAVIORAL: 0,
         InterviewType.MIXED: (count * 3 + 4) // 5,  # 3 of 5, rounded up.
     }[interview_type]
     rng = random.Random()
+    own_technical = _own_questions(job, InterviewType.TECHNICAL, technical, rng)
+    own_behavioural = _own_questions(job, InterviewType.BEHAVIORAL, count - technical, rng)
     topics = _technical_topics(resume, report)
-    if technical and not topics:
+    if technical > len(own_technical) and not topics:
         raise InterviewError(
             "no_technical_topics",
             "No technical skills or projects were found to ask about. Choose a behavioural interview instead.")
@@ -105,16 +113,26 @@ def _plan(resume: Resume, report: dict, interview_type: str, count: int) -> dict
     names = [name for item in wanted for name in item["options"]]
     soft = [item["skill"] for item in wanted if item["category"] == SkillCategory.SOFT_SKILL]
     return {
-        "technical": [
+        "technical": own_technical + [
             {"kind": topic.kind.value, "name": topic.name, "facts": list(topic.facts)}
-            for topic in choose_technical(topics, technical, rng)
+            for topic in choose_technical(topics, technical - len(own_technical), rng)
         ],
-        "behavioural": [
+        "behavioural": own_behavioural + [
             {"name": name, "question": question}
-            for name, question in choose_behavioural(soft, count - technical, rng)
+            for name, question in choose_behavioural(
+                soft, count - technical - len(own_behavioural), rng,
+                covered=frozenset(item["name"].lower() for item in own_behavioural))
         ],
         "known_names": sorted(set(names)),
     }
+
+
+def _own_questions(job: JobDescription, kind: str, count: int, rng: random.Random) -> list[dict]:
+    """Up to `count` questions that an administrator wrote. With too many, each interview gets a random choice."""
+    questions = list(job.interview_questions.filter(kind=kind).order_by("created_at", "pk"))
+    if len(questions) > count:
+        questions = rng.sample(questions, count)
+    return [{"own": True, "name": item.topic, "question": item.text, "points": item.points} for item in questions]
 
 
 def _technical_topics(resume: Resume, report: dict) -> list[Topic]:
@@ -158,6 +176,15 @@ def difficulty_of(job: JobDescription) -> str:
     if years < 2:
         return InterviewDifficulty.JUNIOR
     return InterviewDifficulty.MID_LEVEL if years < 5 else InterviewDifficulty.SENIOR
+
+
+def add_job_question(job_id, **values) -> JobQuestion:
+    """Add an administrator's question to a shared job. Raises JobDescription.DoesNotExist."""
+    with transaction.atomic():
+        job = shared_jobs().select_for_update().get(pk=job_id)  # The lock keeps the count right.
+        if job.interview_questions.count() >= MAX_JOB_QUESTIONS:
+            raise InterviewError("too_many_questions", f"A job can have {MAX_JOB_QUESTIONS} interview questions.")
+        return JobQuestion.objects.create(job_description=job, **values)
 
 
 def retry_questions(user, interview_id) -> InterviewSession:

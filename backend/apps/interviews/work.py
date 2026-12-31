@@ -45,10 +45,17 @@ def write_questions(session_id, work_id: str) -> None:
     plan = session.detailed_report["plan"]
     with _failures_recorded(session, work_id):
         turns = []
-        asked: list[str] = []
+        for kind in ("technical", "behavioural"):  # The administrator's own questions come first, word for word.
+            for item in plan[kind]:
+                if item.get("own"):
+                    rubric = {"kind": kind, "points": item["points"]} if kind == "technical" else {"kind": kind}
+                    turns.append(_turn(session, len(turns) + 1, item["name"], item["question"], rubric))
+        asked = [turn.question_text for turn in turns]
         llm = get_llm()
         deadline = time.monotonic() + WRITING_SECONDS
         for item in plan["technical"]:
+            if item.get("own"):
+                continue
             topic = Topic(TopicKind(item["kind"]), item["name"], tuple(item["facts"]))
             question = write_question(
                 llm, topic, session.get_difficulty_display(), " ".join(plan["known_names"]), asked, deadline)
@@ -56,8 +63,9 @@ def write_questions(session_id, work_id: str) -> None:
             turns.append(_turn(session, len(turns) + 1, item["name"], question.text, {
                 "kind": "technical", "topic_kind": item["kind"], "points": list(question.points)}))
         for item in plan["behavioural"]:
-            turns.append(_turn(
-                session, len(turns) + 1, item["name"], item["question"], {"kind": "behavioural"}))
+            if not item.get("own"):
+                turns.append(_turn(
+                    session, len(turns) + 1, item["name"], item["question"], {"kind": "behavioural"}))
         with transaction.atomic():
             session = InterviewSession.objects.select_for_update().filter(pk=session_id).first()
             if session is not None and _is_current(session, work_id):

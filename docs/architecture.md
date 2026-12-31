@@ -203,6 +203,7 @@ flowchart LR
 **Questions**
 
 - Code chooses technical topics in turn from the person's projects, matched skills and gaps. The model only words a question about each topic. It is told the level, taken from the job title, then the minimum years, then the job's own level.
+- An administrator can add questions to a job. They take the places first and are asked word for word, before all others. Their topics and points count like those of the model, and with too many of them each interview gets a random choice. The number of technical and behavioural questions stays the same. An interview copies them when it starts, so later changes do not affect it. If they fill every technical place, starting needs no model.
 - A question is refused and written again, up to three times, if it repeats another, has the wrong number of points, or mentions employers, projects or names that are not in the material.
 - Behavioural questions come from a fixed list of 12, starting with soft skills that the job names. A model adds nothing there, and could invent a past for the person.
 
@@ -233,7 +234,7 @@ flowchart LR
 
 **Limits**
 
-- Expected points are written by the model and can be incomplete or wrong.
+- Expected points are written by the model or an administrator and can be incomplete or wrong.
 - An answer that is right but not among the expected points earns nothing.
 - Interviews differ in questions and difficulty, so their scores should not be compared.
 - Typed answers only: no voice, follow-up questions or system design interviews.

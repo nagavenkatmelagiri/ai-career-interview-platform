@@ -4,6 +4,7 @@ import { useAllMatches } from "../api/matches";
 import type { MatchListItem } from "../api/types";
 import { SelectField } from "../components/Field";
 import { GapBars } from "../components/GapBars";
+import { MatchTabs } from "../components/MatchTabs";
 import { Card, EmptyState, ErrorState, Loading, PageHeader, TextLink } from "../components/ui";
 import { plural } from "../utils/format";
 import { latestPerJob, summarizeGaps } from "../utils/gaps";
@@ -15,6 +16,7 @@ export default function GapsPage() {
   return (
     <>
       <PageHeader title="Skill gaps" intro="Skills your matched jobs ask for that were not found in your resume." />
+      <MatchTabs />
       {matches.error && <ErrorState error={matches.error} onRetry={() => void matches.refetch()} />}
       {matches.isPending && <Loading />}
       {matches.data?.length === 0 && (

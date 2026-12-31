@@ -3,7 +3,7 @@ import { addJob, chooseInAccountMenu, clearRateLimits, logIn, newAccount, openAs
 
 test.beforeEach(clearRateLimits);
 
-const PHONE_PAGES = ["Home", "Resumes", "Jobs", "Applications", "Matches", "Skill gaps", "Interviews", "Practice tests", "Profile and settings"];
+const PHONE_PAGES = ["Home", "Resumes", "Jobs", "Applications", "Matches", "Interviews", "Practice tests", "Profile and settings"];
 
 /** Collect problems that a person would not notice on the screen. */
 function watchConsole(page: Page): string[] {
@@ -51,7 +51,8 @@ test("from registration to a match report, and nobody else can see it", async ({
   const stored = await page.evaluate(() => [Object.keys(localStorage), Object.keys(sessionStorage)]);
   expect(stored).toEqual([[], ["refresh_token"]]);
 
-  await openPage(page, "Skill gaps");
+  await openPage(page, "Matches");
+  await page.getByRole("link", { name: "Skill gaps" }).click();
   await expect(page.getByText(/^Based on 1 job/)).toBeVisible();
   await openPage(page, "Matches");
   await expect(page.getByRole("link", { name: "Backend Developer, Northwind" })).toBeVisible();
@@ -63,6 +64,10 @@ test("from registration to a match report, and nobody else can see it", async ({
     await expect(page.locator("main [role=status]", { hasText: "Loading" })).toHaveCount(0);
     expect(await isTooWide(page), `${name} is too wide for a phone`).toBe(false);
   }
+  await openPage(page, "Matches");
+  await page.getByRole("link", { name: "Skill gaps" }).click();
+  await expect(page.getByText(/^Based on 1 job/)).toBeVisible();
+  expect(await isTooWide(page), "Skill gaps is too wide for a phone").toBe(false);
   await page.setViewportSize({ width: 1024, height: 768 }); // The narrowest size with the full menu.
   expect(await isTooWide(page)).toBe(false);
   await page.setViewportSize({ width: 1280, height: 800 });

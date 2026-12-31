@@ -2,7 +2,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { http } from "./client";
 import { listStaleTime, pollInterval } from "./polling";
-import type { Job, JobChanges, JobDetail, NewJob, Page } from "./types";
+import type { Job, JobChanges, JobDetail, JobQuestion, NewJob, NewJobQuestion, Page } from "./types";
 
 export function useAdminJobs(page = 1, pageSize = 10) {
   return useQuery({
@@ -49,6 +49,36 @@ export function useDeleteAdminJob() {
       await http.delete(`/admin/jobs/${id}/`);
     },
     onSuccess: refresh,
+  });
+}
+
+/** Your own interview questions for a job. A job has at most 20, which is one page. */
+export function useJobQuestions(jobId: string) {
+  return useQuery({
+    queryKey: ["admin-jobs", jobId, "questions"],
+    queryFn: async () => (await http.get<Page<JobQuestion>>(`/admin/jobs/${jobId}/interview-questions/`)).data.results,
+  });
+}
+
+/** Adds a question, or changes the one with this id. */
+export function useSaveJobQuestion(jobId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, question }: { id?: string; question: NewJobQuestion }) => {
+      if (id) await http.patch(`/admin/interview-questions/${id}/`, question);
+      else await http.post(`/admin/jobs/${jobId}/interview-questions/`, question);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin-jobs", jobId, "questions"] }),
+  });
+}
+
+export function useDeleteJobQuestion(jobId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      await http.delete(`/admin/interview-questions/${id}/`);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin-jobs", jobId, "questions"] }),
   });
 }
 

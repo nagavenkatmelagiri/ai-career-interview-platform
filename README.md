@@ -14,7 +14,7 @@ Upload a resume, choose a job, and see how well they fit, which skills are missi
 - **Shows skill gaps** for one job and across all of them.
 - **Runs practice interviews:** questions based on the resume and job, answers checked point by point, and a report.
 - **Has practice tests:** ten multiple-choice questions about aptitude or databases, with an explanation for each answer.
-- **Has an admin area:** only an administrator manages the jobs that everybody sees, decides about applicants and edits the questions of the practice tests.
+- **Has an admin area:** only an administrator manages the jobs that everybody sees, adds interview questions to them, decides about applicants and edits the questions of the practice tests.
 - **Deletes for good:** one item, or the whole account with its files.
 
 | Dashboard | Practice interview |

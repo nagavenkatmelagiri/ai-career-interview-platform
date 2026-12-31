@@ -43,7 +43,7 @@ A page calls a hook such as `useResumes()`, which returns `data`, `error` and `i
 - **The theme** is light until the person chooses dark. The choice is kept in `localStorage`, only in that browser.
 - **`theme.js` is a separate file** because the Content Security Policy does not allow scripts inside the page.
 - **Motion** is short and stops when the system asks for reduced motion.
-- **Pages:** `/` is the public first page. A person who is logged in goes to `/dashboard`. An open interview (`/interviews/:id`) or practice test (`/practice/:id`) has its own frame without the menu. `/admin/jobs`, `/admin/applications` and `/admin/questions` show "Page not found" to everybody but an administrator.
+- **Pages:** `/` is the public first page. A person who is logged in goes to `/dashboard`, and an administrator goes on to `/admin/jobs`. The two have different menus. `/matches` and `/gaps` share one menu item and have tabs. An open interview (`/interviews/:id`) or practice test (`/practice/:id`) has its own frame without the menu. `/admin/jobs`, `/admin/applications` and `/admin/questions` show "Page not found" to everybody but an administrator.
 
 ## How a login works
 
