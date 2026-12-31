@@ -1,10 +1,14 @@
 import { Route, Routes } from "react-router";
 import { RequireAdmin, RequireLogin, RequireLogout } from "./auth/guards";
 import { FocusLayout, Layout } from "./components/Layout";
+import AdminApplicationPage from "./pages/AdminApplicationPage";
+import AdminApplicationsPage from "./pages/AdminApplicationsPage";
 import AdminJobPage from "./pages/AdminJobPage";
 import AdminJobsPage from "./pages/AdminJobsPage";
 import AdminQuestionPage from "./pages/AdminQuestionPage";
 import AdminQuestionsPage from "./pages/AdminQuestionsPage";
+import ApplicationsPage from "./pages/ApplicationsPage";
+import ApplyPage from "./pages/ApplyPage";
 import DashboardPage from "./pages/DashboardPage";
 import GapsPage from "./pages/GapsPage";
 import HistoryPage from "./pages/HistoryPage";
@@ -40,6 +44,8 @@ export function App() {
           <Route path="/resumes/:resumeId" element={<ResumePage />} />
           <Route path="/jobs" element={<JobsPage />} />
           <Route path="/jobs/:jobId" element={<JobPage />} />
+          <Route path="/jobs/:jobId/apply" element={<ApplyPage />} />
+          <Route path="/applications" element={<ApplicationsPage />} />
           <Route path="/matches" element={<HistoryPage />} />
           <Route path="/matches/:jobId/:resumeId" element={<MatchPage />} />
           <Route path="/gaps" element={<GapsPage />} />
@@ -51,6 +57,8 @@ export function App() {
           <Route element={<RequireAdmin />}>
             <Route path="/admin/jobs" element={<AdminJobsPage />} />
             <Route path="/admin/jobs/:jobId" element={<AdminJobPage />} />
+            <Route path="/admin/applications" element={<AdminApplicationsPage />} />
+            <Route path="/admin/applications/:applicationId" element={<AdminApplicationPage />} />
             <Route path="/admin/questions" element={<AdminQuestionsPage />} />
             <Route path="/admin/questions/:questionId" element={<AdminQuestionPage />} />
           </Route>

@@ -56,7 +56,7 @@ test("the More button of the phone menu leads to the remaining pages", async () 
   await user.click(await screen.findByRole("button", { name: "More" }));
   const menu = screen.getByRole("button", { name: "More" }).closest("nav")!;
   expect(within(menu).getAllByRole("link").map((link) => link.textContent)).toEqual([
-    "Home", "Resumes", "Matches", "Interviews", "Jobs", "Skill gaps", "Practice tests", "Profile and settings",
+    "Home", "Resumes", "Matches", "Interviews", "Jobs", "Applications", "Skill gaps", "Practice tests", "Profile and settings",
   ]);
   await user.click(within(menu).getByRole("link", { name: "Jobs" }));
   expect(await screen.findByRole("heading", { name: "Jobs", level: 1 })).toBeVisible();

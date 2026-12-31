@@ -154,6 +154,34 @@ export interface ScoreParts {
   soft: ScorePart;
 }
 
+export type ApplicationStatus = "APPLIED" | "SHORTLISTED" | "REJECTED";
+
+export interface Application {
+  id: string;
+  status: ApplicationStatus;
+  resume_id: string;
+  resume_name: string;
+  job_id: string;
+  job_title: string;
+  company: string | null;
+  created_at: string;
+}
+
+/** What administrators see. */
+export interface Applicant extends Application {
+  name: string;
+  email: string;
+  match_score: Points;
+  interview_score: Points;
+  interview_completed_at: string | null; // Set without a score when nothing in the interview was scored.
+}
+
+export interface ApplicantDetail extends Applicant {
+  resume: Pick<ResumeDetail, "file_name" | "parsed_data" | "skills">;
+  matched_skills: string[];
+  missing_required: string[];
+}
+
 export interface SuggestedJob {
   job_id: string;
   title: string;

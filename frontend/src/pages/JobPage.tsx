@@ -2,6 +2,7 @@ import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useDeleteJob, useJob, useJobStatus } from "../api/jobs";
+import { ApplyLink } from "../components/ApplyLink";
 import { CompareForm } from "../components/CompareForm";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ProcessingNotice } from "../components/ProcessingNotice";
@@ -41,6 +42,7 @@ export default function JobPage() {
           </span>
         }
       >
+        {is_shared && is_open && ready_to_match && <ApplyLink job={{ id: jobId, title }} />}
         {!is_shared && (
           <Button color="dangerOutline" onClick={() => setIsConfirming(true)}>
             <Trash2 aria-hidden="true" />

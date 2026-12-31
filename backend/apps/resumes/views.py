@@ -56,7 +56,7 @@ class ResumeListView(ThrottledPostMixin, OwnResumesMixin, generics.ListAPIView):
     get=extend_schema(summary="Read a resume and its skills"),
     delete=extend_schema(
         summary="Delete a resume",
-        description="Erases the resume, its file, skills, comparisons and interviews. This cannot be undone."))
+        description="Erases the resume, its file, skills, comparisons, interviews and applications. This cannot be undone."))
 class ResumeDetailView(OwnResumesMixin, generics.RetrieveDestroyAPIView):
     serializer_class = ResumeDetailSerializer
 

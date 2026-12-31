@@ -67,6 +67,7 @@ export function useDeleteResume() {
       void queryClient.invalidateQueries({ queryKey: ["resumes", id], refetchType: "none" });
       void queryClient.invalidateQueries({ queryKey: ["matches"] });
       void queryClient.invalidateQueries({ queryKey: ["interviews"] });
+      void queryClient.invalidateQueries({ queryKey: ["applications"] });
       void queryClient.invalidateQueries({ queryKey: ["resumes", "list"] });
     },
   });

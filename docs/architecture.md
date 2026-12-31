@@ -177,6 +177,14 @@ The summary on the resume page shows facts that the parser found, such as total 
 - Similarity misses some real relatives (Docker and Kubernetes, 0.25) and accepts some weak ones (Angular and Node.js, 0.48).
 - Only listed skills are recognised, and wording rules are English only.
 
+## Applications
+
+`apps/applications` lets a person apply for an open shared job. `apply()` first runs a normal comparison, which checks the ownership, the resume and the job, and locks the job so that two requests at once cannot both apply. The score is therefore the one in the applicant's own report.
+
+- **Administrators read a resume only through an application.** The resume views stay limited to the owner. When the application is gone, so is the access.
+- **The decision is a person's.** Nothing is shortlisted or rejected automatically. The list is only sorted by score when one job is chosen.
+- The status that administrators call "Rejected" reads "Not selected" for the applicant.
+
 ## Interview practice
 
 `apps/interviews/services.py` holds the rules, `work.py` the model calls that Celery runs, `state.py` the meaning of the stored rows and `report.py` the report. Prompts and checks are in `ai/interviews/`.

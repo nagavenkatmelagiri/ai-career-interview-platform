@@ -3,7 +3,7 @@ import { addJob, chooseInAccountMenu, clearRateLimits, logIn, newAccount, openAs
 
 test.beforeEach(clearRateLimits);
 
-const PHONE_PAGES = ["Home", "Resumes", "Jobs", "Matches", "Skill gaps", "Interviews", "Practice tests", "Profile and settings"];
+const PHONE_PAGES = ["Home", "Resumes", "Jobs", "Applications", "Matches", "Skill gaps", "Interviews", "Practice tests", "Profile and settings"];
 
 /** Collect problems that a person would not notice on the screen. */
 function watchConsole(page: Page): string[] {

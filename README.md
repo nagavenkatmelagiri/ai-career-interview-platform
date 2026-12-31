@@ -10,10 +10,11 @@ Upload a resume, choose a job, and see how well they fit, which skills are missi
 - **Reads job descriptions:** required and preferred skills, choices such as "PostgreSQL or MySQL", and years of experience.
 - **Explains the match:** a score out of 100 built from fixed rules, with the sentence behind each matched skill.
 - **Suggests jobs:** after an upload, a short summary of the resume and the open jobs that fit it best, with the reasons.
+- **Takes applications:** a person applies for an open job inside CareerAI and follows the status. The page says beforehand what the administrators will see.
 - **Shows skill gaps** for one job and across all of them.
 - **Runs practice interviews:** questions based on the resume and job, answers checked point by point, and a report.
 - **Has practice tests:** ten multiple-choice questions about aptitude or databases, with an explanation for each answer.
-- **Has an admin area:** only an administrator manages the jobs that everybody sees and the questions of the practice tests.
+- **Has an admin area:** only an administrator manages the jobs that everybody sees, decides about applicants and edits the questions of the practice tests.
 - **Deletes for good:** one item, or the whole account with its files.
 
 | Dashboard | Practice interview |

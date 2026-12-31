@@ -1,4 +1,4 @@
-import type { ExperienceLevel, InterviewType, Points, PracticeArea, ScoreParts } from "../api/types";
+import type { Applicant, ApplicationStatus, ExperienceLevel, InterviewType, Points, PracticeArea, ScoreParts } from "../api/types";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 const dateTimeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -58,6 +58,14 @@ export const PRACTICE_AREAS: Record<PracticeArea, string> = {
   DATABASE: "Database",
 };
 
+/** What the applicant reads. Administrators see "Rejected". */
+export const APPLICATION_STATUSES: Record<ApplicationStatus, string> = {
+  APPLIED: "Applied",
+  SHORTLISTED: "Shortlisted",
+  REJECTED: "Not selected",
+};
+export const ADMIN_STATUSES: Record<ApplicationStatus, string> = { ...APPLICATION_STATUSES, APPLIED: "New", REJECTED: "Rejected" };
+
 /** The server's message, except for the one that assumes the AI model runs on the same computer as the website. */
 export function interviewProblem(error: { code: string; message: string } | null, fallback: string): string {
   if (error?.code === "model_unavailable") {
@@ -73,3 +81,9 @@ export const EXPERIENCE_LEVELS: Record<ExperienceLevel, string> = {
   SENIOR: "Senior",
   STAFF_LEAD: "Staff or lead",
 };
+
+/** No interview, or one without scored questions, must not look like a zero. */
+export function interviewResult({ interview_score, interview_completed_at }: Pick<Applicant, "interview_score" | "interview_completed_at">): string {
+  if (interview_score !== null) return `${interview_score} / 100`;
+  return interview_completed_at ? "finished, not scored" : "none yet";
+}

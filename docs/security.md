@@ -20,7 +20,8 @@ Secrets live in `.env` files, which Git ignores.
 - Requests carry a signed token in a header, not a cookie. Another website therefore cannot act for a logged-in person, and CSRF protection is needed only by the admin site.
 - A password change, a disabled account and a deleted account all end every session at once.
 - One address may log in 10 times a minute. One account may have 20 wrong passwords an hour, from any address. After that even the right password must wait, so a stranger could lock someone out for up to an hour.
-- Every query is limited to the caller's own records and the shared jobs. Administrators can also add, change and close shared jobs. They cannot see anybody's resumes, private jobs, comparisons or interviews through the API.
+- Every query is limited to the caller's own records and the shared jobs. Administrators can also add, change and close shared jobs. They cannot see anybody's private jobs, or resumes and results that were not sent with an application.
+- An application gives every administrator the applicant's name, email, the chosen resume as text, its match score and the score of the latest finished practice interview for that job, but not the answers. The apply page lists this before anything is sent. Withdrawing, or deleting the resume or account, ends the access at once. What an administrator has copied elsewhere is outside the platform. Who opened an application is not recorded.
 - Nobody can become an administrator through the website or the API. That needs `manage.py createsuperuser` on the server.
 
 ## Uploads

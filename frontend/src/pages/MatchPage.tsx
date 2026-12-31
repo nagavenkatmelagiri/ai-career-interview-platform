@@ -5,6 +5,7 @@ import { useJob, useJobStatus } from "../api/jobs";
 import { useCompare, useMatchReport } from "../api/matches";
 import { useResume, useResumeStatus } from "../api/resumes";
 import type { Gap, MatchedSkill, MatchReport } from "../api/types";
+import { ApplyLink } from "../components/ApplyLink";
 import { Meter } from "../components/Meter";
 import { Quote } from "../components/Quote";
 import { ScoreRing } from "../components/Score";
@@ -48,6 +49,9 @@ export default function MatchPage() {
           <MessagesSquare aria-hidden="true" />
           Practise for this job
         </ButtonLink>
+        {job.data?.is_shared && job.data.is_open && (
+          <ApplyLink job={{ id: jobId, title: job.data.title }} resumeId={resumeId} color="secondary" />
+        )}
       </PageHeader>
 
       {compare.error && <div className="mb-5"><Alert tone="error">{compare.error.message}</Alert></div>}

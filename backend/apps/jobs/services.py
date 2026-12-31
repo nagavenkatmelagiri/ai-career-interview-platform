@@ -120,7 +120,7 @@ def delete_shared_job(job_id) -> None:
     with transaction.atomic():
         # Comparing and starting an interview lock the job too, so neither can begin in between.
         job = shared_jobs().select_for_update().get(pk=job_id)
-        if job.matches.exists() or job.interview_sessions.exists():
+        if job.matches.exists() or job.interview_sessions.exists() or job.applications.exists():
             raise JobError(
                 "job_in_use", "People have already used this job, so it cannot be deleted. Close it instead.")
         erase_job(job)

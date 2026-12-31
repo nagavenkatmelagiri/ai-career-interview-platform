@@ -13,6 +13,7 @@ urlpatterns = [
     path('api/v1/', include('apps.matching.urls')),
     path('api/v1/', include('apps.interviews.urls')),
     path('api/v1/', include('apps.practice.urls')),
+    path('api/v1/', include('apps.applications.urls')),
 ]
 if settings.ENABLE_ADMIN:
     urlpatterns.append(path('admin/', admin.site.urls))

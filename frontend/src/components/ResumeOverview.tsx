@@ -34,7 +34,7 @@ export function ResumeOverview({ data, skills }: { data: ParsedResume; skills: R
       </dl>
       {data.summary && (
         <div className="mt-4 border-t border-line pt-4">
-          <h3 className="text-[13px] text-ink-3">In your own words</h3>
+          <h3 className="text-[13px] text-ink-3">From the resume</h3>
           <p className="wrap-anywhere text-ink-2">{data.summary}</p>
         </div>
       )}
