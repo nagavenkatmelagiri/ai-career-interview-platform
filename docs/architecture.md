@@ -73,7 +73,7 @@ Projects are split into name, status ("In Development"), links, technologies and
 
 The parser runs in stages: `extract` (file to text), `clean` (normalize), `sections` (split by heading) and `structure` (contact, experience, education, projects, skills). It is rule-based, so results are repeatable and never contain invented facts. Missing values are `null` or empty, and `warnings` lists what could not be found.
 
-`Resume.parsed_json` holds the parser output, or `{"error": {"code", "message"}}` when parsing failed.
+`Resume.parsed_json` holds the parser output, or `{"error": {"code", "message"}}` when parsing failed. If only the analysis below failed, the output stays and `analysis_error` is added to it.
 
 `warnings` tells apart a resume without a work experience section (`experience_section_not_found`) from one whose dates could not be read (`experience_dates_not_found`).
 
@@ -88,7 +88,9 @@ After a successful parse, `resumes.parse` queues a separate `resumes.analyze` ta
 1. `ai/skills/matcher.py` finds names and aliases from the `Skill` table and saves new ones as `ResumeSkill` rows, with the line they came from. Existing rows are never changed, so a person's edits and removals are kept.
 2. `ai/embeddings/documents.py` splits the resume into chunks that fit the model and saves their length-weighted average as `Resume.embedding`. Contact details are left out.
 
-If analysis fails, the error is logged and the resume stays `COMPLETED`, because its text is still usable. `manage.py analyze_resumes` finds and retries resumes without an embedding. Document size, chunk count (40) and offline model loading bound the work, because Windows workers ignore Celery time limits.
+If analysis fails or cannot be queued, the error is logged and saved as `analysis_error`. The stored status stays `COMPLETED`, because the text is still usable, but `resume_error()` makes the API report `FAILED` with the reason. The same happens when a resume has no embedding 15 minutes after its last change, for example because the worker was stopped. No database column was needed for this.
+
+`retry_resume()` repeats only the step that failed. It locks the resume, so a second request finds nothing to retry, and refuses files that can never work. Both tasks may run twice: a late failure never replaces a finished result. `manage.py analyze_resumes` retries every resume without an embedding. Document size, chunk count (40) and offline model loading bound the work, because Windows workers ignore Celery time limits.
 
 **Accuracy limits**
 

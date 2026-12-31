@@ -44,6 +44,18 @@ export function useUploadResume() {
   });
 }
 
+/** Repeats the step that failed. The answer is the new status, which starts the polling again. */
+export function useRetryResume(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => (await http.post<Processing>(`/resumes/${id}/retry/`)).data,
+    onSuccess: (status) => {
+      queryClient.setQueryData(["resumes", id, "status"], status);
+      void queryClient.invalidateQueries({ queryKey: ["resumes", "list"] });
+    },
+  });
+}
+
 export function useDeleteResume() {
   const queryClient = useQueryClient();
   return useMutation({

@@ -341,7 +341,69 @@ test("a failed resume shows the reason", async () => {
   });
   renderApp("/resumes/r1");
   expect(await screen.findByRole("alert")).toHaveTextContent("No readable text.");
+  expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument(); // The file is the problem.
   expect(screen.queryByRole("button", { name: "Compare" })).not.toBeInTheDocument();
+});
+
+test("a failed analysis stops the polling, keeps what was read, and a retry continues", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const waiting = { ...resume, ready_to_match: false, can_retry: false };
+    const failed = {
+      ...waiting, status: "FAILED", can_retry: true,
+      error: { code: "analysis_failed", message: "Your resume was read, but finding its skills failed." },
+    };
+    let status: object = waiting;
+    const calls = mockApi({
+      ...lists,
+      "GET /resumes/r1/status/": () => ({ data: status }),
+      "GET /resumes/r1/": () => ({ data: resumeDetail }),
+      "POST /resumes/r1/retry/": () => ({ data: (status = waiting) }),
+    });
+    const checks = () => calls.filter((call) => call.endsWith("/status/")).length;
+    renderApp("/resumes/r1");
+    expect(await screen.findByText(/Finding skills/)).toBeVisible();
+
+    status = failed;
+    await vi.advanceTimersByTimeAsync(35_000);
+    expect(await screen.findByRole("alert")).toHaveTextContent("finding its skills failed");
+    expect(screen.getByText("Failed")).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Kite Shop" })).toBeVisible();
+    expect(screen.queryByText(/Finding skills/)).not.toBeInTheDocument();
+    const stopped = checks();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(checks()).toBe(stopped);
+
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText(/Finding skills/)).toBeVisible();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByText(/taking longer than usual/)).not.toBeInTheDocument();
+
+    status = { ...resume, can_retry: false };
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(await screen.findByText("Skills found (1)")).toBeVisible();
+    expect(calls.filter((call) => call.startsWith("POST"))).toEqual(["POST /resumes/r1/retry/"]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a retry that is refused says why", async () => {
+  const failed = {
+    ...resume, status: "FAILED", ready_to_match: false, can_retry: true,
+    error: { code: "stalled", message: "Processing stopped before it was finished." },
+  };
+  mockApi({
+    ...lists, "GET /resumes/r1/status/": () => ({ data: failed }),
+    "GET /resumes/r1/": () => ({ data: { ...resumeDetail, ...failed } }),
+    "POST /resumes/r1/retry/": () => ({ status: 429, headers: { "retry-after": "600" } }),
+  });
+  renderApp("/resumes/r1");
+  await userEvent.click(await screen.findByRole("button", { name: "Try again" }));
+  expect(await screen.findByText("Too many attempts. Please try again in 10 minutes.")).toBeVisible();
+  expect(screen.getByText("Processing stopped before it was finished.")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
 });
 
 test("deleting asks first and says that it is permanent", async () => {

@@ -1,7 +1,7 @@
 import { ChevronDown, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router";
-import { useDeleteResume, useResume, useResumeStatus } from "../api/resumes";
+import { useDeleteResume, useResume, useResumeStatus, useRetryResume } from "../api/resumes";
 import type { Education, Experience, ParsedResume, Project, ResumeSkill } from "../api/types";
 import { CompareForm } from "../components/CompareForm";
 import { ConfirmDialog } from "../components/ConfirmDialog";
@@ -18,6 +18,7 @@ export default function ResumePage() {
   const status = useResumeStatus(resumeId);
   const resume = useResume(resumeId, status.data);
   const remove = useDeleteResume();
+  const retry = useRetryResume(resumeId);
   const navigate = useNavigate();
   const showToast = useToast();
   const [isConfirming, setIsConfirming] = useState(false);
@@ -51,7 +52,7 @@ export default function ResumePage() {
       </PageHeader>
 
       <div className="space-y-5">
-        <ProcessingNotice item={status.data} what="resume" />
+        <ProcessingNotice item={status.data} what="resume" retry={retry} />
         <div className="grid items-start gap-5 lg:grid-cols-12">
           <div className="min-w-0 space-y-5 lg:col-span-8">
             {ready_to_match && <SkillsCard skills={skills} />}

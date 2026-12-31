@@ -88,8 +88,8 @@ class FailedLoginThrottle(SimpleRateThrottle):
 STALLED_AFTER = timedelta(minutes=15)
 
 
-def stalled_error(changed_at) -> dict | None:
+def stalled_error(changed_at, message="Processing stopped. Delete this item and add it again.") -> dict | None:
     """The error to show for background work that never finished."""
     if timezone.now() - changed_at < STALLED_AFTER:
         return None
-    return {"code": "stalled", "message": "Processing stopped. Delete this item and add it again."}
+    return {"code": "stalled", "message": message}

@@ -9,6 +9,7 @@ from apps.jobs.requirements import job_requirements
 from apps.jobs.services import JobStatus, job_status
 from apps.matching.models import MatchAnalysis
 from apps.resumes.models import ParsingStatus, Resume, ResumeSkill
+from apps.resumes.services import resume_error
 from apps.skills.models import Skill, SkillCategory
 
 # The score columns cannot be empty. An impossible score cannot be mistaken for a real zero.
@@ -50,8 +51,8 @@ def lock_ready_pair(user, resume_id, job_id) -> tuple[Resume, JobDescription]:
     job = JobDescription.objects.select_for_update().filter(pk=job_id, user=user, is_deleted=False).first()
     if resume is None or job is None:
         raise MatchError("not_found", "The resume or job was not found.")
-    if resume.status == ParsingStatus.FAILED:
-        raise MatchError("resume_failed", "The resume could not be read, so it cannot be used.")
+    if resume.status == ParsingStatus.FAILED or resume_error(resume, resume.embedding is not None):
+        raise MatchError("resume_failed", "The resume could not be processed. Open it to see why.")
     if resume.status != ParsingStatus.COMPLETED or resume.embedding is None:
         raise MatchError("resume_processing", "The resume is still being analyzed. Please try again shortly.")
     if job_status(job) is JobStatus.FAILED:

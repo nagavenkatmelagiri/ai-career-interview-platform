@@ -11,9 +11,15 @@ from ai.parsing.errors import ResumeParseError
 from ai.parsing.extract import MAX_FILE_BYTES, PDF_MIME, detect_mime_type
 from ai.parsing.isolated import parse_resume_isolated
 from apps.resumes.models import ParsingStatus, Resume
+from core.api import stalled_error
 from core.deletion import remove_file
 
 logger = logging.getLogger(__name__)
+
+# Where parsed_json keeps the reason why skills could not be found. The parsed text next to it is still usable.
+ANALYSIS_ERROR = "analysis_error"
+# Problems that may be gone the next time. The others are caused by the file itself.
+_WORTH_RETRYING = {"queue_unavailable", "internal_error", "analysis_failed", "stalled"}
 
 
 def create_resume(user, uploaded_file) -> Resume:
@@ -53,6 +59,50 @@ def _enqueue(resume_id) -> None:
         _mark_failed(resume_id, "queue_unavailable", "Processing is unavailable. Please try again later.")
 
 
+def resume_error(resume: Resume, is_analyzed: bool) -> dict | None:
+    """Why processing failed at any step, as a `code` and `message` that are safe to show, or None.
+
+    The caller passes `is_analyzed`, because the views do not load the embedding.
+    """
+    parsed = resume.parsed_json or {}
+    if resume.status == ParsingStatus.FAILED:
+        return parsed.get("error")
+    if resume.status == ParsingStatus.COMPLETED:
+        if is_analyzed:
+            return None
+        if ANALYSIS_ERROR in parsed:
+            return parsed[ANALYSIS_ERROR]
+    return stalled_error(resume.updated_at, "Processing stopped before it was finished. Please try again.")
+
+
+def can_retry(error: dict | None) -> bool:
+    return error is not None and error["code"] in _WORTH_RETRYING
+
+
+def retry_resume(resume_id) -> None:
+    """Queue the step that failed again. Does nothing if the resume is ready or still being processed.
+
+    Raises ResumeParseError if the file itself is the problem.
+    """
+    with transaction.atomic():
+        # The lock makes a repeated request wait, and then find nothing left to retry.
+        resume = Resume.objects.select_for_update().filter(pk=resume_id, is_deleted=False).first()
+        if resume is None:
+            return
+        error = resume_error(resume, resume.embedding is not None)
+        if error is None:
+            return
+        if not can_retry(error):
+            raise ResumeParseError("cannot_retry", "Trying again will not help with this file. Upload a different one.")
+        if resume.status == ParsingStatus.COMPLETED:
+            parsed = {key: value for key, value in (resume.parsed_json or {}).items() if key != ANALYSIS_ERROR}
+            _update(resume_id, parsed_json=parsed)
+            transaction.on_commit(lambda: _enqueue_analysis(resume_id))
+        else:
+            _update(resume_id, status=ParsingStatus.PENDING, parsed_json=None)
+            transaction.on_commit(lambda: _enqueue(resume_id))
+
+
 def process_resume(resume_id) -> None:
     """Parse a stored resume and save the result. Safe to run more than once, and after a deletion."""
     resume = Resume.objects.filter(pk=resume_id).first()
@@ -85,13 +135,31 @@ def _enqueue_analysis(resume_id) -> None:
     try:
         analyze_resume_task.delay(str(resume_id))
     except OperationalError:
-        # Parsing succeeded, so the status stays COMPLETED. `manage.py analyze_resumes` catches up.
         logger.exception("Could not queue analysis of resume %s", resume_id)
+        record_analysis_error(
+            resume_id, "queue_unavailable", "Your resume was read, but its skills could not be found yet. Please try again later.")
+
+
+def record_analysis_error(resume_id, code: str, message: str) -> None:
+    """Save why analysis failed. The status stays COMPLETED, because the text was read and is still usable."""
+    with transaction.atomic():
+        # A resume that already has an embedding is ready, even if a repeated run failed.
+        resume = Resume.objects.select_for_update().filter(
+            pk=resume_id, status=ParsingStatus.COMPLETED, embedding__isnull=True).first()
+        if resume is not None:
+            _update(resume_id, parsed_json={
+                **(resume.parsed_json or {}), ANALYSIS_ERROR: {"code": code, "message": message}})
 
 
 def _mark_failed(resume_id, code: str, message: str) -> bool:
-    return _update(
-        resume_id, status=ParsingStatus.FAILED, parsed_json={"error": {"code": code, "message": message}})
+    """Save why parsing failed. Returns False if the resume was deleted.
+
+    After a retry two runs can overlap, so a result that the other one saved is kept.
+    """
+    Resume.objects.filter(pk=resume_id).exclude(status=ParsingStatus.COMPLETED).update(
+        status=ParsingStatus.FAILED, parsed_json={"error": {"code": code, "message": message}},
+        updated_at=timezone.now())
+    return Resume.objects.filter(pk=resume_id).exists()
 
 
 def _update(resume_id, **values) -> bool:
