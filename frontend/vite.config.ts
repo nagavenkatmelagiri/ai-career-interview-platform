@@ -11,6 +11,8 @@ const proxy = {
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: { port: 5173, strictPort: true, proxy },
+  // The security policy allows fonts only from this site, so none may be written into the CSS as data.
+  build: { assetsInlineLimit: (file) => (file.endsWith(".woff2") ? false : undefined) },
   preview: { port: 4173, strictPort: true, proxy },
   test: {
     environment: "jsdom",

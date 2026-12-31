@@ -1,10 +1,11 @@
+import { CircleDashed } from "lucide-react";
 import { Navigate, useParams } from "react-router";
 import { useInterview, useInterviewAction } from "../api/interviews";
 import type { Interview, InterviewReport } from "../api/types";
 import { DeleteInterview } from "../components/DeleteInterview";
 import { QuestionFeedback } from "../components/QuestionFeedback";
-import { Score } from "../components/Score";
-import { Alert, Badge, ButtonLink, Card, ErrorState, Loading, PageHeader, TextLink } from "../components/ui";
+import { ScoreRing } from "../components/Score";
+import { Alert, Badge, ButtonLink, Card, ErrorState, Loading, PageHeader, TextLink, type Tone } from "../components/ui";
 import { EXPERIENCE_LEVELS, formatDateTime, INTERVIEW_TYPES } from "../utils/format";
 
 export default function InterviewReportPage() {
@@ -21,7 +22,7 @@ export default function InterviewReportPage() {
   return (
     <>
       <PageHeader
-        title="Interview report"
+        title="Interview report" back={{ to: "/interviews", label: "All interviews" }}
         intro={
           <>
             {INTERVIEW_TYPES[data.interview_type]} interview, {EXPERIENCE_LEVELS[data.difficulty].toLowerCase()}, for{" "}
@@ -36,13 +37,15 @@ export default function InterviewReportPage() {
         </ButtonLink>
         <DeleteInterview id={data.id} />
       </PageHeader>
-      <div className="space-y-6">
-        <ScoreCard report={data.report} />
-        <div className="grid items-start gap-6 lg:grid-cols-2">
-          <AreasCard report={data.report} />
-          <StudyCard report={data.report} />
+      <div className="grid items-start gap-5 lg:grid-cols-12">
+        <div className="min-w-0 lg:col-span-4">
+          <ScoreCard report={data.report} />
         </div>
-        <Answers interview={data} />
+        <div className="min-w-0 space-y-5 lg:col-span-8">
+          <StudyCard report={data.report} />
+          <AreasCard report={data.report} />
+          <Answers interview={data} />
+        </div>
       </div>
     </>
   );
@@ -51,8 +54,10 @@ export default function InterviewReportPage() {
 function ScoreCard({ report }: { report: InterviewReport }) {
   return (
     <Card title="Technical score">
-      <Score value={report.technical_score} missing="Not scored" large />
-      {report.calculation && <p className="mt-3 wrap-anywhere text-slate-700">{report.calculation}</p>}
+      <div className="flex justify-center py-2">
+        <ScoreRing value={report.technical_score} missing="Not scored" />
+      </div>
+      {report.calculation && <p className="mt-3 text-center text-sm wrap-anywhere text-ink-2">{report.calculation}</p>}
       {report.notes.length > 0 && (
         <div className="mt-4">
           <Alert tone={report.is_final ? "info" : "warning"}>
@@ -64,9 +69,9 @@ function ScoreCard({ report }: { report: InterviewReport }) {
           </Alert>
         </div>
       )}
-      <p className="mt-4 text-sm text-slate-600">
-        A local AI model wrote the technical questions and checked your answers, and it can be wrong. The score is only
-        for practice. It does not predict the result of a real interview.
+      <p className="mt-4 border-t border-line pt-4 text-[13px] text-ink-2">
+        An AI model wrote the technical questions and checked your answers, and it can be wrong. The score is only for
+        practice. It does not predict the result of a real interview.
       </p>
     </Card>
   );
@@ -75,23 +80,25 @@ function ScoreCard({ report }: { report: InterviewReport }) {
 function AreasCard({ report }: { report: InterviewReport }) {
   return (
     <Card title="Technical topics">
-      <AreaList title="Strong: two thirds of the points or more" items={report.strong_areas} />
-      <AreaList title="Needs work" items={report.weak_areas} />
+      <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
+        <AreaList title="Strong: two thirds of the points or more" items={report.strong_areas} tone="success" />
+        <AreaList title="Needs work" items={report.weak_areas} tone="warning" />
+      </div>
     </Card>
   );
 }
 
-function AreaList({ title, items }: { title: string; items: string[] }) {
+function AreaList({ title, items, tone }: { title: string; items: string[]; tone: Tone }) {
   return (
-    <div className="mb-4 last:mb-0">
-      <h3 className="mb-2 text-sm font-medium text-slate-600">{title}</h3>
+    <div>
+      <h3 className="mb-2 text-sm font-semibold">{title}</h3>
       {items.length === 0 ? (
-        <p className="text-slate-700">None</p>
+        <p className="text-ink-2">None</p>
       ) : (
         <ul className="flex flex-wrap gap-2">
           {items.map((item) => (
             <li key={item}>
-              <Badge>{item}</Badge>
+              <Badge tone={tone}>{item}</Badge>
             </li>
           ))}
         </ul>
@@ -104,30 +111,33 @@ function StudyCard({ report }: { report: InterviewReport }) {
   const isEmpty = report.missed_points.length === 0 && report.skill_gaps.length === 0;
   return (
     <Card title="What to study">
-      {isEmpty && <p className="text-slate-700">Nothing was missed.</p>}
+      {isEmpty && <p className="text-ink-2">Nothing was missed.</p>}
       {report.missed_points.map(({ topic, points }, index) => (
-        <div key={index} className="mb-4">
-          <h3 className="font-medium text-slate-900">{topic}</h3>
-          <ul className="mt-1 list-disc space-y-1 pl-5 text-slate-700">
+        <div key={index} className="mb-4 last:mb-0">
+          <h3 className="font-semibold wrap-anywhere">{topic}</h3>
+          <ul className="mt-1.5 space-y-1.5 wrap-anywhere text-ink-2">
             {points.map((point) => (
-              <li key={point}>{point}</li>
+              <li key={point} className="flex gap-2.5">
+                <CircleDashed aria-hidden="true" className="mt-0.5 size-4.5 shrink-0 text-copper" />
+                {point}
+              </li>
             ))}
           </ul>
         </div>
       ))}
       {report.skill_gaps.length > 0 && (
-        <>
-          <h3 className="font-medium text-slate-900">Skills the job asks for that are not in your resume</h3>
+        <div className="border-t border-line pt-4 first:border-0 first:pt-0">
+          <h3 className="font-semibold">Skills the job asks for that are not in your resume</h3>
           <ul className="mt-2 flex flex-wrap gap-2">
             {report.skill_gaps.map(({ skill, is_required }) => (
               <li key={skill}>
-                <Badge tone={is_required ? "info" : "neutral"}>
-                  {skill}: {is_required ? "required" : "preferred"}
+                <Badge tone={is_required ? "warning" : "neutral"}>
+                  {`${skill}: ${is_required ? "required" : "preferred"}`}
                 </Badge>
               </li>
             ))}
           </ul>
-        </>
+        </div>
       )}
     </Card>
   );
@@ -140,7 +150,7 @@ function Answers({ interview }: { interview: Interview }) {
       {action.error && <Alert tone="error">{action.error.message}</Alert>}
       {interview.questions.map((question) => (
         <Card key={question.number} title={`Question ${question.number}: ${question.topic}`}>
-          <p className="mb-4 font-medium wrap-anywhere text-slate-900">{question.question}</p>
+          <p className="mb-5 text-base font-medium wrap-anywhere">{question.question}</p>
           <QuestionFeedback
             question={question}
             isRetrying={action.isPending}

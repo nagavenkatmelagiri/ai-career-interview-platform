@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import {
-  addJob, answerQuestion, clearRateLimits, logIn, newAccount, openPage, readJob, register, startInterview, uploadResume,
+  addJob, answerQuestion, chooseInAccountMenu, clearRateLimits, logIn, newAccount, openPage, readJob, register, startInterview, uploadResume,
 } from "./helpers";
 
 test.beforeEach(clearRateLimits);
@@ -49,7 +49,7 @@ test("a mixed interview from the first question to the report", async ({ page, b
   await expect(page.getByRole("heading", { name: "Interview report" })).toBeVisible();
   await expect(page.getByText("Behavioural answers are not scored, so this interview has no score.")).toBeVisible();
   await expect(page.getByText("/ 100")).toHaveCount(0);
-  await page.getByRole("button", { name: "Log out" }).click();
+  await chooseInAccountMenu(page, "Log out");
   await expect(page.getByRole("heading", { name: "Log in" })).toBeVisible();
   expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
   await logIn(page, devi);

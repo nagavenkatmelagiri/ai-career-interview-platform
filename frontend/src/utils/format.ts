@@ -1,4 +1,4 @@
-import type { ExperienceLevel, InterviewType, Points } from "../api/types";
+import type { ExperienceLevel, InterviewType, Points, ScoreParts } from "../api/types";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 const dateTimeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -40,11 +40,26 @@ const CATEGORY_NAMES: Record<string, string> = {
 
 export const categoryName = (category: string) => CATEGORY_NAMES[category] ?? category;
 
+export const PART_NAMES: Record<keyof ScoreParts, string> = {
+  technical: "Technical skills",
+  experience: "Experience",
+  soft: "Soft skills",
+};
+export const PART_KEYS: (keyof ScoreParts)[] = ["technical", "experience", "soft"];
+
 export const INTERVIEW_TYPES: Record<InterviewType, string> = {
   MIXED: "Mixed",
   TECHNICAL: "Technical",
   BEHAVIORAL: "Behavioural",
 };
+
+/** The server's message, except for the one that assumes the AI model runs on the same computer as the website. */
+export function interviewProblem(error: { code: string; message: string } | null, fallback: string): string {
+  if (error?.code === "model_unavailable") {
+    return "The AI model did not answer. Please try again. If you run CareerAI yourself, check that Ollama is running.";
+  }
+  return error?.message ?? fallback;
+}
 
 export const EXPERIENCE_LEVELS: Record<ExperienceLevel, string> = {
   INTERN: "Intern",

@@ -1,6 +1,6 @@
 # Frontend
 
-The website: React, TypeScript, Vite, Tailwind CSS, React Router, Axios, TanStack Query and Recharts.
+The website: React, TypeScript, Vite, Tailwind CSS, React Router, Axios and TanStack Query. Icons come from Lucide. The fonts, Inter and Schibsted Grotesk, are served by the site itself.
 
 ## Run
 
@@ -25,14 +25,25 @@ src/
     polling.ts        When to ask for a status again
     account.ts, resumes.ts, jobs.ts, matches.ts, interviews.ts   Hooks used by the pages
   auth/               Login state, token storage and protected routes
-  components/         Reusable parts: layout, buttons, fields, dialog, charts
+  components/         Reusable parts: layout, buttons, fields, dialog, messages, score rings and bars
+  styles/             Fonts, and the colours of the light and dark theme
   pages/              One file for each page
-  utils/              Validation, formatting, gap counting and unsent answers
+  utils/              Validation, formatting, theme, dashboard figures, gap counting and unsent answers
   test/               Test set-up, a pretend API and invented records
+public/theme.js       Sets the chosen theme before the page is drawn
 e2e/                  Browser tests against the real backend
 ```
 
 A page calls a hook such as `useResumes()`, which returns `data`, `error` and `isPending`. The page shows one of those three states. Pages never call Axios themselves.
+
+## Design
+
+- **Colours have names, not values.** `styles/theme.css` defines names such as `paper`, `ink` and `pine` for both themes. Components use `bg-paper` or `text-ink`, so the dark theme needs no extra classes.
+- **Each colour has one meaning.** Green: found, or the main action. Copper: missing. Blue: information. Yellow marker: words quoted from a resume or an answer. Meaning is always written in words or shown by an icon as well.
+- **The theme** is light until the person chooses dark. The choice is kept in `localStorage`, only in that browser.
+- **`theme.js` is a separate file** because the Content Security Policy does not allow scripts inside the page.
+- **Motion** is short and stops when the system asks for reduced motion.
+- **Pages:** `/` is the public first page. A person who is logged in goes to `/dashboard`. An open interview (`/interviews/:id`) has its own frame without the menu.
 
 ## How a login works
 
@@ -71,7 +82,7 @@ npm run test:e2e
 
 `npm test` uses a pretend API. `npm run test:e2e` needs Google Chrome, the Docker containers and Ollama with `qwen3:8b`. It starts its own server, worker and website on other ports, uses a separate Redis database and upload folder, and removes its test accounts afterwards. If it is stopped halfway, the next run removes them.
 
-To test a site that is already running, such as the [Docker version](../docs/deployment.md), set `E2E_SITE` to its address. Its test accounts are not removed. Logins stay limited to 10 a minute, so run one file at a time.
+To test a site that is already running, such as the [Docker version](../docs/deployment.md), set `E2E_SITE` to its address. Its test accounts are not removed. The limits of 10 logins a minute and 10 new accounts an hour still apply, so run one test at a time with `-g` and wait a minute between them.
 
 To take pictures of every page with invented data:
 

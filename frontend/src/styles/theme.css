@@ -1,0 +1,130 @@
+/* The colours of both themes. Components use the names, such as bg-surface, and never a colour code. */
+:root {
+  color-scheme: light;
+  --paper: #f5f8f6; /* page background */
+  --surface: #ffffff; /* cards */
+  --sunken: #ebf1ee; /* quiet areas and hover */
+  --line: #dce5e1;
+  --control: #84938d; /* borders of inputs */
+  --track: #e3eae7; /* the empty part of a bar */
+  --ink: #10201b;
+  --ink-2: #4a5a54;
+  --ink-3: #5f6e68;
+  --pine: #0b7a5c; /* buttons, links and what a person already has */
+  --on-pine: #ffffff;
+  --pine-strong: #075e46;
+  --mist: #dff1ea;
+  --marker: #ffe79a; /* only for quotes from a person's own resume or answers */
+  --on-marker: #10201b;
+  --copper: #c2570c; /* gaps and missed points */
+  --on-copper: #ffffff;
+  --copper-strong: #94400a;
+  --copper-pale: #f0b48a;
+  --copper-tint: #fceadd;
+  --info: #1f4fa8; /* information, never a score */
+  --info-tint: #e4ecfa;
+  --danger: #b4232a;
+  --on-danger: #ffffff;
+  --danger-tint: #fbe6e6;
+  --float: 0 18px 40px -18px rgb(16 32 27 / 0.35);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #0f1614;
+  --surface: #17211e;
+  --sunken: #1f2b27;
+  --line: #2a3833;
+  --control: #6e807a;
+  --track: #2a3833;
+  --ink: #edf4f1;
+  --ink-2: #a9bab3;
+  --ink-3: #8fa19a;
+  --pine: #4cc79e;
+  --on-pine: #06231a;
+  --pine-strong: #8adfc2;
+  --mist: #1b3a31;
+  --marker: #6b5510;
+  --on-marker: #fff3cc;
+  --copper: #db7a35;
+  --on-copper: #1b0e05;
+  --copper-strong: #f2b485;
+  --copper-pale: #7a4a28;
+  --copper-tint: #3b2516;
+  --info: #a9c4f5;
+  --info-tint: #1d2c49;
+  --danger: #f28b8b;
+  --on-danger: #2b0a0c;
+  --danger-tint: #3d1d20;
+  --float: 0 18px 40px -18px rgb(0 0 0 / 0.8);
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-line: var(--line);
+  --color-control: var(--control);
+  --color-track: var(--track);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-pine: var(--pine);
+  --color-on-pine: var(--on-pine);
+  --color-pine-strong: var(--pine-strong);
+  --color-mist: var(--mist);
+  --color-marker: var(--marker);
+  --color-on-marker: var(--on-marker);
+  --color-copper: var(--copper);
+  --color-on-copper: var(--on-copper);
+  --color-copper-strong: var(--copper-strong);
+  --color-copper-pale: var(--copper-pale);
+  --color-copper-tint: var(--copper-tint);
+  --color-info: var(--info);
+  --color-info-tint: var(--info-tint);
+  --color-danger: var(--danger);
+  --color-on-danger: var(--on-danger);
+  --color-danger-tint: var(--danger-tint);
+  --shadow-float: var(--float);
+}
+
+/* The dark panels look the same in both themes. */
+@theme {
+  --color-deep: #0c2c24;
+  --color-deep-2: #0f382e;
+  --color-deep-glow: #11453a;
+  --color-deep-line: #5e9181;
+  --color-deep-track: #24584a;
+  --color-deep-ink: #b9d3c9;
+  --color-mint: #7fd8b8;
+  --color-on-mint: #06231a;
+  --color-amber: #f2a56b;
+
+  --font-sans: "Inter Variable", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Schibsted Grotesk Variable", "Segoe UI", system-ui, sans-serif;
+
+  --radius-control: 10px;
+  --radius-card: 16px;
+
+  --animate-page: page 0.28s ease-out;
+  --animate-pop: pop 0.16s ease-out;
+  --animate-grow: grow 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
+  --animate-ring: ring 1.1s cubic-bezier(0.2, 0.7, 0.2, 1);
+  --animate-thread: thread 1.2s ease-out;
+
+  @keyframes page {
+    from { opacity: 0; transform: translateY(6px); }
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: translateY(6px) scale(0.98); }
+  }
+  @keyframes grow {
+    from { transform: scaleX(0); }
+  }
+  @keyframes ring {
+    from { stroke-dasharray: 0 100; }
+  }
+  @keyframes thread {
+    from { stroke-dashoffset: 1; }
+  }
+}

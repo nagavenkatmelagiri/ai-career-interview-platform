@@ -1,9 +1,10 @@
+import { BriefcaseBusiness } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import { toApiError } from "../api/errors";
 import { useCreateJob, useJobs } from "../api/jobs";
 import { focusFirstError, TextArea, TextField } from "../components/Field";
-import { Alert, Button, Card, EmptyState, ErrorState, Loading, PageHeader, Pagination, StatusBadge, TextLink } from "../components/ui";
+import { Alert, Button, Card, EmptyState, ErrorState, LinkRow, Loading, PageHeader, Pagination, StatusBadge } from "../components/ui";
 import { formatDate } from "../utils/format";
 import { checkJobText, checkLength, checkRequired, collectErrors, MAX_JOB_CHARS } from "../utils/validation";
 
@@ -17,27 +18,21 @@ export default function JobsPage() {
   return (
     <>
       <PageHeader title="Jobs" intro="Paste a job post to see what it asks for." />
-      <div className="space-y-6">
+      <div className="grid items-start gap-5 lg:grid-cols-12">
         <NewJobCard />
-        <Card title="Your jobs">
+        <Card title="Your jobs" className="lg:col-span-7">
           {jobs.error && <ErrorState error={jobs.error} onRetry={() => void jobs.refetch()} />}
           {jobs.isPending && <Loading />}
-          {jobs.data?.count === 0 && <EmptyState title="No jobs yet">Add a job post above.</EmptyState>}
+          {jobs.data?.count === 0 && <EmptyState title="No jobs yet" icon={BriefcaseBusiness}>Add a job post to see which skills it asks for.</EmptyState>}
           {jobs.data && jobs.data.count > 0 && (
             <>
-              <ul className="divide-y divide-slate-200">
+              <ul>
                 {jobs.data.results.map((job) => (
-                  <li key={job.id} className="flex items-center justify-between gap-4 py-3">
-                    <div className="min-w-0">
-                      <div className="wrap-anywhere">
-                        <TextLink to={`/jobs/${job.id}`}>{job.title}</TextLink>
-                      </div>
-                      <p className="text-sm wrap-anywhere text-slate-600">
-                        {[job.company, job.location, `added ${formatDate(job.created_at)}`].filter(Boolean).join(" · ")}
-                      </p>
-                    </div>
-                    <StatusBadge status={job.status} ready={job.ready_to_match} />
-                  </li>
+                  <LinkRow
+                    key={job.id} to={`/jobs/${job.id}`} icon={BriefcaseBusiness} title={job.title}
+                    detail={[job.company, job.location, `added ${formatDate(job.created_at)}`].filter(Boolean).join(" · ")}
+                    side={<StatusBadge status={job.status} ready={job.ready_to_match} />}
+                  />
                 ))}
               </ul>
               <Pagination page={page} pageSize={PAGE_SIZE} count={jobs.data.count} onChange={setPage} />
@@ -82,10 +77,10 @@ function NewJobCard() {
   }
 
   return (
-    <Card title="Add a job">
+    <Card title="Add a job" className="lg:col-span-5">
       <form ref={form} onSubmit={handleSubmit} noValidate className="space-y-4">
         <TextField label="Job title" {...bind("title")} />
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
           <TextField label="Company (optional)" {...bind("company")} />
           <TextField label="Location (optional)" {...bind("location")} />
         </div>

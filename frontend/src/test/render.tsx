@@ -5,6 +5,7 @@ import { createQueryClient } from "../api/queryClient";
 import { App } from "../App";
 import { AuthProvider } from "../auth/AuthProvider";
 import { startSession } from "../auth/session";
+import { ToastProvider } from "../components/ToastProvider";
 
 /** Show the whole site at `path`, logged in unless told otherwise. */
 export function renderApp(path: string, { loggedIn = true } = {}) {
@@ -14,9 +15,11 @@ export function renderApp(path: string, { loggedIn = true } = {}) {
   const view = render(
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <MemoryRouter initialEntries={[path]}>
-          <App />
-        </MemoryRouter>
+        <ToastProvider>
+          <MemoryRouter initialEntries={[path]}>
+            <App />
+          </MemoryRouter>
+        </ToastProvider>
       </AuthProvider>
     </QueryClientProvider>,
   );

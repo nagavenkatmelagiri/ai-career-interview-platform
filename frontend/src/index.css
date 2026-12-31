@@ -1,23 +1,53 @@
 @import "tailwindcss";
+@import "./styles/fonts.css";
+@import "./styles/theme.css";
 
 @layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
   body {
-    @apply bg-slate-50 text-slate-800 antialiased;
+    @apply bg-paper font-sans text-[15px] leading-normal text-ink antialiased;
   }
 
   :focus-visible {
-    @apply outline-2 outline-offset-2 outline-indigo-600;
+    @apply outline-3 outline-offset-2 outline-pine;
   }
 
   button:not(:disabled),
-  summary {
+  summary,
+  select {
     cursor: pointer;
+  }
+
+  mark {
+    @apply rounded-[3px] bg-marker box-decoration-clone px-0.5 text-on-marker;
+  }
+}
+
+@layer components {
+  /* Focus marks must stay visible on the dark green panels. */
+  .deep {
+    background:
+      radial-gradient(38rem 21rem at 100% 0%, var(--color-deep-glow), transparent 75%),
+      var(--color-deep);
+  }
+  .deep :focus-visible {
+    outline-color: var(--color-mint);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }

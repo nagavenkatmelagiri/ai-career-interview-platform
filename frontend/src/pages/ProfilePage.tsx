@@ -1,3 +1,4 @@
+import { Moon, Sun, Trash2, type LucideIcon } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { useChangePassword, useDeleteAccount, useProfile, useUpdateProfile } from "../api/account";
 import { toApiError } from "../api/errors";
@@ -7,6 +8,7 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { focusFirstError, SelectField, TextField } from "../components/Field";
 import { Alert, Button, Card, ErrorState, Loading, PageHeader } from "../components/ui";
 import { EXPERIENCE_LEVELS, formatDate } from "../utils/format";
+import { setTheme, useTheme, type Theme } from "../utils/theme";
 import { checkLength, checkNewPassword, checkRequired, collectErrors } from "../utils/validation";
 
 export default function ProfilePage() {
@@ -14,20 +16,50 @@ export default function ProfilePage() {
   return (
     <>
       <PageHeader title="Profile and settings" intro={profile.data && `Member since ${formatDate(profile.data.date_joined)}`} />
-      <div className="grid items-start gap-6 lg:grid-cols-2">
-        <Card title="Your details">
-          {profile.error && !profile.data && <ErrorState error={profile.error} onRetry={() => void profile.refetch()} />}
-          {profile.isPending && <Loading />}
-          {profile.data && <ProfileForm profile={profile.data} />}
-        </Card>
-        <Card title="Change your password">
-          <PasswordForm />
-        </Card>
-        <Card title="Delete your account">
-          <DeleteAccount />
-        </Card>
+      <div className="grid items-start gap-5 lg:grid-cols-12">
+        <div className="min-w-0 space-y-5 lg:col-span-7">
+          <Card title="Your details">
+            {profile.error && !profile.data && <ErrorState error={profile.error} onRetry={() => void profile.refetch()} />}
+            {profile.isPending && <Loading />}
+            {profile.data && <ProfileForm profile={profile.data} />}
+          </Card>
+          <Card title="Change your password">
+            <PasswordForm />
+          </Card>
+        </div>
+        <div className="min-w-0 space-y-5 lg:col-span-5">
+          <Card title="Appearance">
+            <ThemeChoice />
+          </Card>
+          <Card title="Delete your account">
+            <DeleteAccount />
+          </Card>
+        </div>
       </div>
     </>
+  );
+}
+
+const THEMES: { value: Theme; label: string; icon: LucideIcon }[] = [
+  { value: "light", label: "Light", icon: Sun },
+  { value: "dark", label: "Dark", icon: Moon },
+];
+
+function ThemeChoice() {
+  const theme = useTheme();
+  return (
+    <fieldset>
+      <legend className="mb-2.5 text-sm text-ink-2">Kept in this browser only.</legend>
+      <div className="grid grid-cols-2 gap-2.5">
+        {THEMES.map(({ value, label, icon: Icon }) => (
+          <label key={value} className="flex min-h-13 cursor-pointer items-center gap-2.5 rounded-xl border border-line px-3.5 font-semibold transition-colors hover:bg-sunken has-checked:border-pine has-checked:bg-mist has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-pine">
+            <input type="radio" name="theme" checked={theme === value} onChange={() => setTheme(value)} className="size-4 shrink-0 accent-pine outline-none" />
+            <Icon aria-hidden="true" className="size-5" strokeWidth={1.75} />
+            {label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 
@@ -178,10 +210,11 @@ function DeleteAccount() {
 
   return (
     <>
-      <p className="mb-4 text-slate-700">
+      <p className="mb-4 text-ink-2">
         This erases your profile, resumes with their files, jobs, match reports and interviews.
       </p>
-      <Button color="danger" onClick={() => setIsConfirming(true)}>
+      <Button color="dangerOutline" onClick={() => setIsConfirming(true)}>
+        <Trash2 aria-hidden="true" />
         Delete account
       </Button>
       {isConfirming && (

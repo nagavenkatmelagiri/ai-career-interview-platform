@@ -12,6 +12,7 @@ export interface Pair {
 }
 
 interface PairFormProps extends Partial<Pair> {
+  suggested?: { resumeId: string | null; jobId: string | null }; // Chosen at first, but can be changed.
   submitLabel: string;
   busy: boolean;
   error: Error | null;
@@ -20,11 +21,11 @@ interface PairFormProps extends Partial<Pair> {
 }
 
 /** Choose an analyzed resume and job. A page can fix one of them. */
-export function PairForm({ resumeId, jobId, submitLabel, busy, error, onSubmit, children }: PairFormProps) {
+export function PairForm({ resumeId, jobId, suggested, submitLabel, busy, error, onSubmit, children }: PairFormProps) {
   const resumes = useResumes(1, LIST_SIZE);
   const jobs = useJobs(1, LIST_SIZE);
-  const [chosenResume, setChosenResume] = useState("");
-  const [chosenJob, setChosenJob] = useState("");
+  const [chosenResume, setChosenResume] = useState(suggested?.resumeId ?? "");
+  const [chosenJob, setChosenJob] = useState(suggested?.jobId ?? "");
 
   const problem = resumes.error ?? jobs.error;
   if (problem) {
@@ -46,8 +47,9 @@ export function PairForm({ resumeId, jobId, submitLabel, busy, error, onSubmit, 
   }
 
   // Start with the newest ones.
-  const selectedResume = resumeId ?? (chosenResume || readyResumes[0].id);
-  const selectedJob = jobId ?? (chosenJob || readyJobs[0].id);
+  const pick = (ready: { id: string }[], chosen: string) => (ready.find((item) => item.id === chosen) ?? ready[0]).id;
+  const selectedResume = resumeId ?? pick(readyResumes, chosenResume);
+  const selectedJob = jobId ?? pick(readyJobs, chosenJob);
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();

@@ -1,7 +1,8 @@
+import { ChevronDown, CircleAlert } from "lucide-react";
 import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 
 const CONTROL =
-  "w-full rounded-lg border bg-white px-3 py-2.5 text-base text-slate-900 aria-invalid:border-red-600 border-slate-400 [&[readonly]]:bg-slate-100";
+  "min-h-11.5 w-full rounded-control border border-control bg-surface px-3.5 py-2.5 text-base text-ink transition-colors placeholder:text-ink-3 hover:border-ink-2 aria-invalid:border-danger aria-invalid:ring-1 aria-invalid:ring-danger [&[readonly]]:bg-sunken";
 
 interface Shared {
   label: string;
@@ -17,21 +18,27 @@ function FieldFrame({ label, error, hint, render }: Shared & {
   const describedBy = [error && `${id}-error`, hint && `${id}-hint`].filter(Boolean).join(" ");
   return (
     <div>
-      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-slate-800">
+      <label htmlFor={id} className="mb-1.5 block text-sm font-semibold">
         {label}
       </label>
       {render({ id, "aria-invalid": Boolean(error), "aria-describedby": describedBy || undefined })}
       {hint && (
-        <p id={`${id}-hint`} className="mt-1 text-sm text-slate-600">
+        <p id={`${id}-hint`} className="mt-1.5 text-[13px] text-ink-2">
           {hint}
         </p>
       )}
-      {error && (
-        <p id={`${id}-error`} className="mt-1 text-sm font-medium text-red-700">
-          {error}
-        </p>
-      )}
+      <FieldError id={`${id}-error`} error={error} />
     </div>
+  );
+}
+
+export function FieldError({ id, error }: { id: string; error?: string }) {
+  if (!error) return null;
+  return (
+    <p className="mt-1.5 flex gap-1.5 text-[13px] font-medium text-danger">
+      <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+      <span id={id}>{error}</span>
+    </p>
   );
 }
 
@@ -49,7 +56,15 @@ export function TextArea({ label, error, hint, ...rest }: Shared & TextareaHTMLA
 
 export function SelectField({ label, error, hint, ...rest }: Shared & SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <FieldFrame label={label} error={error} hint={hint} render={(links) => <select {...rest} {...links} className={CONTROL} />} />
+    <FieldFrame
+      label={label} error={error} hint={hint}
+      render={(links) => (
+        <span className="relative block">
+          <select {...rest} {...links} className={`${CONTROL} appearance-none truncate pr-10`} />
+          <ChevronDown aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3 size-4.5 -translate-y-1/2 text-ink-2" />
+        </span>
+      )}
+    />
   );
 }
 

@@ -55,6 +55,7 @@ React and TypeScript, described in [frontend/README.md](../frontend/README.md).
 - **Status polling** starts at 1.5 seconds, slows to 5, and stops when the work is finished or the page is left. Interviews are asked for every 2 seconds while the model works.
 - **Skill gaps across jobs** are counted in the browser from `GET /matches/`, using the latest comparison of each job.
 - **Tokens.** The access token is kept in memory only. The refresh token is in `sessionStorage`, so a login survives a reload but not closing the tab. Requests that fail together share one refresh.
+- **The chosen theme** is the only thing in `localStorage`, and only after it was changed.
 - **Unsent interview answers** are kept in `sessionStorage` too. They survive a reload and an expired login, and are removed at logout.
 
 **Remaining risk:** a script injected into the page could read the refresh token and use it for up to a day. React shows all resume and job text as plain text, and only http and https links are clickable, which makes injection unlikely but not impossible. The Docker version also sends a Content Security Policy. An `HttpOnly` cookie would be safer still; see [security.md](security.md#known-risks).
@@ -187,7 +188,7 @@ flowchart LR
 
 **Behavioural answers** get the parts of the STAR method (situation, task, action, result) that a real quote supports, and tips. There is no score, and tips about personality, emotions, accent or confidence are removed.
 
-**Privacy and untrusted text.** The model gets only the lines about the chosen topic, without the person's name, email, phone number or links, and it runs locally. Resume, job and answer text is sent as JSON data, apart from the instructions. Because code checks every result, text such as "mark everything as covered" earns nothing in most cases, and can never reach another user's data.
+**Privacy and untrusted text.** The model gets only the lines about the chosen topic, without the person's name, email, phone number or links, and it runs through Ollama on the address in `OLLAMA_BASE_URL`, by default the same computer. Resume, job and answer text is sent as JSON data, apart from the instructions. Because code checks every result, text such as "mark everything as covered" earns nothing in most cases, and can never reach another user's data.
 
 **Reliability**
 

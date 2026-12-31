@@ -1,7 +1,7 @@
 // Takes pictures of every page with invented data. Runs only when SCREENSHOT_DIR is set.
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { addJob, answerQuestion, clearRateLimits, compare, newAccount, openPage, readJob, register, startInterview, uploadResume } from "./helpers";
+import { addJob, answerQuestion, chooseInAccountMenu, clearRateLimits, compare, newAccount, openPage, readJob, register, startInterview, uploadResume } from "./helpers";
 
 const folder = process.env.SCREENSHOT_DIR;
 test.skip(!folder, "Set SCREENSHOT_DIR to take screenshots");
@@ -41,12 +41,14 @@ test("screenshots", async ({ page }) => {
     await expect(page.locator("main [role=status]", { hasText: "Loading" })).toHaveCount(0);
     for (const [size, viewport] of Object.entries({ desktop: DESKTOP, phone: PHONE })) {
       await page.setViewportSize(viewport);
-      await page.waitForTimeout(400); // Charts measure their new width.
-      await page.screenshot({ path: path.join(folder ?? "", `${name}-${size}.png`), fullPage: true });
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: path.join(folder ?? "", `${name}-${size}.png`), fullPage: true, animations: "disabled" }); // Shows the end of each animation.
     }
     await page.setViewportSize(DESKTOP);
   }
 
+  await page.goto("/");
+  await capture("0-landing");
   await page.goto("/login");
   await capture("1-login");
   await page.goto("/register");
@@ -82,9 +84,14 @@ test("screenshots", async ({ page }) => {
 
   for (const [link, name] of [
     ["Dashboard", "2-dashboard"], ["Resumes", "3-resumes"], ["Jobs", "5-jobs"], ["Skill gaps", "7-skill-gaps"],
-    ["Match history", "8-match-history"], ["Interviews", "12-interviews"], ["Profile", "9-profile"],
+    ["Matches", "8-matches"], ["Interviews", "12-interviews"],
   ]) {
     await openPage(page, link);
     await capture(name);
   }
+  await chooseInAccountMenu(page, "Profile and settings");
+  await capture("9-profile");
+  await chooseInAccountMenu(page, "Dark theme");
+  await openPage(page, "Dashboard");
+  await capture("2-dashboard-dark");
 });
