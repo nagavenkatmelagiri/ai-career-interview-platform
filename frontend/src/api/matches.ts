@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { http } from "./client";
-import type { MatchListItem, MatchReport, Page } from "./types";
+import type { MatchListItem, MatchReport, Page, SuggestedJobs } from "./types";
 
 interface Pair {
   jobId: string;
@@ -40,6 +40,14 @@ export function useMatchReport(pair: Pair) {
   return useQuery({
     queryKey: ["matches", "report", pair.jobId, pair.resumeId],
     queryFn: async () => (await http.get<MatchReport>(reportUrl(pair))).data,
+  });
+}
+
+/** Under "jobs", so that it loads again when an administrator changes one. */
+export function useSuggestedJobs(resumeId: string) {
+  return useQuery({
+    queryKey: ["jobs", "suggested", resumeId],
+    queryFn: async () => (await http.get<SuggestedJobs>(`/resumes/${resumeId}/suggested-jobs/`)).data,
   });
 }
 

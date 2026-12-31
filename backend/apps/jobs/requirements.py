@@ -1,4 +1,5 @@
 """What a job asks for, as shown to the user and used for scoring."""
+from collections.abc import Iterable
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -27,17 +28,16 @@ class Requirement:
         return all(row.skill.category == SkillCategory.SOFT_SKILL for row in self.rows)
 
 
-def job_requirements(job: JobDescription) -> list[Requirement]:
+def job_requirements(job: JobDescription, job_skills: Iterable[JobSkill] | None = None) -> list[Requirement]:
     """Combine the job's current skill rows with the choices found in its text.
 
     A removed row leaves its group. Jobs analyzed before choices were supported have no
-    groups, so each of their skills counts separately.
+    groups, so each of their skills counts separately. Pass `job_skills` when they are already loaded.
     """
-    rows = {
-        str(row.skill_id): row
-        for row in JobSkill.objects.filter(job_description=job, is_deleted=False, skill__is_deleted=False)
-        .select_related("skill")
-    }
+    if job_skills is None:
+        job_skills = JobSkill.objects.filter(
+            job_description=job, is_deleted=False, skill__is_deleted=False).select_related("skill")
+    rows = {str(row.skill_id): row for row in job_skills}
     details = {item["skill_id"]: item for item in job.parsed_requirements.get("skills", [])}
     found, grouped = [], set()
     for group in job.parsed_requirements.get("alternatives", []):

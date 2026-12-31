@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { addJob, chooseInAccountMenu, clearRateLimits, compare, logIn, newAccount, openAsAdmin, openPage, readJob, register, uploadResume } from "./helpers";
+import { addJob, chooseInAccountMenu, clearRateLimits, logIn, newAccount, openAsAdmin, openPage, readJob, register, uploadResume } from "./helpers";
 
 test.beforeEach(clearRateLimits);
 
@@ -28,7 +28,19 @@ test("from registration to a match report, and nobody else can see it", async ({
   await addJob(page, "Backend Developer", "Northwind", text);
   expect(await page.getByText(text.trim().split("\n")[0]).last().innerText()).toContain("\n"); // Line breaks are kept.
 
-  await compare(page);
+  // The resume page suggests the new job, with the score that the full report then shows.
+  await openPage(page, "Resumes");
+  await page.getByRole("link", { name: "single_column.pdf" }).click();
+  const all = page.getByRole("button", { name: /^Show all/ });
+  await expect(page.getByText(/open jobs? asks? for skills in your resume/)).toBeVisible();
+  if (await all.isVisible()) await all.click();
+  const suggestion = page.getByRole("listitem").filter({ hasText: "Northwind" }).first();
+  await expect(suggestion).toContainText("73 out of 100");
+  await page.setViewportSize({ width: 375, height: 812 });
+  expect(await isTooWide(page)).toBe(false);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await suggestion.getByRole("button", { name: "See the full match for Backend Developer" }).click();
+  await expect(page.getByRole("heading", { name: "Match report" })).toBeVisible();
   await expect(page.getByText("72.67").first()).toBeVisible();
   await expect(page.locator("main mark").first()).toBeVisible();
   const reportUrl = page.url();

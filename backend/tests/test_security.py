@@ -153,6 +153,7 @@ OBJECT_REQUESTS = [
         "/api/v1/resumes/{resume_id}/": ("get", "delete"),
         "/api/v1/resumes/{resume_id}/status/": ("get",),
         "/api/v1/resumes/{resume_id}/retry/": ("post",),
+        "/api/v1/resumes/{resume_id}/suggested-jobs/": ("get",),
         "/api/v1/jobs/{job_id}/": ("get", "delete"),
         "/api/v1/jobs/{job_id}/status/": ("get",),
         "/api/v1/jobs/{job_id}/match/{resume_id}/": ("get", "post"),

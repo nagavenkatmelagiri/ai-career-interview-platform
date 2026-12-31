@@ -74,6 +74,24 @@ class MatchReportSerializer(serializers.Serializer):
     notes = serializers.ListField(child=serializers.CharField())
 
 
+class SuggestedJobSerializer(serializers.Serializer):
+    job_id = serializers.UUIDField()
+    title = serializers.CharField()
+    company = serializers.CharField(allow_null=True)
+    location = serializers.CharField(allow_null=True)
+    overall_score = serializers.FloatField(help_text="The same score as a full comparison.")
+    experience = serializers.CharField(help_text="How the experience compares, in words.")
+    matched_skills = serializers.ListField(child=serializers.CharField(), help_text="Skills in the resume.")
+    missing_required = serializers.ListField(
+        child=serializers.CharField(), help_text="Required by the job but not found in the resume.")
+
+
+class SuggestedJobsSerializer(serializers.Serializer):
+    open_jobs = serializers.IntegerField(help_text="How many open jobs were compared.")
+    suitable_jobs = serializers.IntegerField(help_text="How many share a technical skill with the resume.")
+    results = SuggestedJobSerializer(many=True, help_text="The best 10, highest score first.")
+
+
 class MatchGapSerializer(serializers.Serializer):
     skill = serializers.CharField(help_text="A choice such as \"React or Angular\" is one gap.")
     options = serializers.ListField(child=serializers.CharField())

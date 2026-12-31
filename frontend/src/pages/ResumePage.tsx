@@ -8,6 +8,8 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Meter } from "../components/Meter";
 import { ProcessingNotice } from "../components/ProcessingNotice";
 import { Quote } from "../components/Quote";
+import { ResumeOverview } from "../components/ResumeOverview";
+import { SuggestedJobs } from "../components/SuggestedJobs";
 import { useToast } from "../components/toast-context";
 import { Badge, Button, Card, ErrorState, Loading, PageHeader, SafeLink, StatusBadge } from "../components/ui";
 import { categoryName, formatDate, formatFileSize, formatMonths } from "../utils/format";
@@ -55,12 +57,14 @@ export default function ResumePage() {
         <ProcessingNotice item={status.data} what="resume" retry={retry} />
         <div className="grid items-start gap-5 lg:grid-cols-12">
           <div className="min-w-0 space-y-5 lg:col-span-8">
+            {parsed_data && <ResumeOverview data={parsed_data} skills={ready_to_match ? skills : null} />}
+            {ready_to_match && <SuggestedJobs resumeId={resumeId} />}
             {ready_to_match && <SkillsCard skills={skills} />}
             {parsed_data && <WorkCards data={parsed_data} />}
           </div>
           <div className="min-w-0 space-y-5 lg:col-span-4">
             {ready_to_match && (
-              <Card title="Compare with a job">
+              <Card title="Compare with any job">
                 <CompareForm resumeId={resumeId} />
               </Card>
             )}
@@ -136,9 +140,6 @@ function SkillsCard({ skills }: { skills: ResumeSkill[] }) {
 function WorkCards({ data }: { data: ParsedResume }) {
   return (
     <>
-      <Card title="Summary">
-        <p className="wrap-anywhere text-ink-2">{data.summary ?? "No summary was found."}</p>
-      </Card>
       <Card title="Experience" action={data.total_experience_months > 0 && <Badge>{`Total: ${formatMonths(data.total_experience_months)}`}</Badge>}>
         {data.total_experience_months === 0 && (
           <p className="text-ink-2">

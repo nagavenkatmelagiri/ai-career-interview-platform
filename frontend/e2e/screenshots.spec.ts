@@ -56,9 +56,14 @@ test("screenshots", async ({ page }) => {
   await register(page, newAccount("maya"), "Maya");
   await capture("2-dashboard-empty");
   await uploadResume(page);
-  await capture("4-resume-profile");
   await addJob(page, "Backend Developer", "Northwind", readJob("backend_developer"));
   await capture("5-job-details");
+  await openPage(page, "Resumes");
+  await page.getByRole("link", { name: "single_column.pdf" }).click();
+  await expect(page.getByRole("heading", { name: "Backend Developer" }).first()).toBeVisible();
+  await capture("4-resume-profile");
+  await openPage(page, "Jobs");
+  await page.getByRole("link", { name: "Backend Developer" }).first().click();
   await compare(page);
   await capture("6-match-results");
   await startInterview(page, "Mixed", 3);

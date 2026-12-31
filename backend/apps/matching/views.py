@@ -3,9 +3,10 @@ from rest_framework import generics, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.matching.serializers import MatchListSerializer, MatchReportSerializer
+from apps.matching.serializers import MatchListSerializer, MatchReportSerializer, SuggestedJobsSerializer
 from apps.matching.models import MatchAnalysis
 from apps.matching.services import MatchError, get_match, list_matches, match_resume_to_job
+from apps.matching.suggestions import suggest_jobs
 from core.api import ApiError, ErrorSerializer
 
 _NOT_FOUND = {"not_found", "match_not_found"}
@@ -42,6 +43,24 @@ class MatchView(APIView):
         try:
             report = service(request.user, resume_id, job_id)
         except MatchError as exc:
-            code = status.HTTP_404_NOT_FOUND if exc.code in _NOT_FOUND else status.HTTP_409_CONFLICT
-            raise ApiError(exc.code, exc.message, code) from exc
+            raise _api_error(exc) from exc
         return Response(MatchReportSerializer(report).data)
+
+
+@extend_schema(tags=["matching"])
+class SuggestedJobsView(APIView):
+    @extend_schema(
+        summary="Suggest jobs for a resume",
+        description="Ranks the open jobs that share a technical skill with the resume. Nothing is saved.",
+        responses={200: SuggestedJobsSerializer, 404: ErrorSerializer, 409: ErrorSerializer})
+    def get(self, request, resume_id):
+        try:
+            suggestions = suggest_jobs(request.user, resume_id)
+        except MatchError as exc:
+            raise _api_error(exc) from exc
+        return Response(SuggestedJobsSerializer(suggestions).data)
+
+
+def _api_error(exc: MatchError) -> ApiError:
+    code = status.HTTP_404_NOT_FOUND if exc.code in _NOT_FOUND else status.HTTP_409_CONFLICT
+    return ApiError(exc.code, exc.message, code)

@@ -160,6 +160,14 @@ Jobs have no status column. `job_status()` derives it from `parsed_requirements`
 - **Related skills** are held skills in the same category whose vectors have a similarity of at least 0.445. They are shown beside the gap but earn no points.
 - Overall text similarity is shown for information and does not affect the score.
 
+### Suggested jobs
+
+`suggest_jobs(user, resume_id)` in `apps/matching/suggestions.py` scores every open job for one resume with the same function as a full comparison, so a suggestion and its report always agree. It is worked out on each request and never stored: a new, changed or closed job counts at once, and the lists stay out of the saved comparisons. It uses a fixed number of queries, however many jobs there are.
+
+A job is left out if it shares no technical skill with the resume. Years of experience or a soft skill alone would otherwise suggest jobs in another field.
+
+The summary on the resume page shows facts that the parser found, such as total experience, current role and largest skill areas. No language model writes it, so it cannot add anything that is not in the resume.
+
 **Limits**
 
 - Choices are recognised only in the wordings above. "Python (Java also considered)" counts as two requirements.
