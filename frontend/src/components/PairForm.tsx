@@ -41,7 +41,7 @@ export function PairForm({ resumeId, jobId, suggested, submitLabel, busy, error,
     return (
       <EmptyState title="A resume and a job are needed first">
         {needsResume && <p><TextLink to="/resumes">Upload a resume</TextLink> and wait until it is ready.</p>}
-        {needsJob && <p><TextLink to="/jobs">Add a job</TextLink> and wait until it is ready.</p>}
+        {needsJob && <p>There are no open jobs yet. New ones appear on the <TextLink to="/jobs">Jobs page</TextLink>.</p>}
       </EmptyState>
     );
   }

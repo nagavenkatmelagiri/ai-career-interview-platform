@@ -25,6 +25,7 @@ export interface Profile {
   target_title: string | null;
   experience_level: ExperienceLevel;
   date_joined: string;
+  is_admin: boolean; // Only decides which menu is shown. The server checks every request itself.
 }
 
 /** Shared by resumes and jobs: both are processed in the background. */
@@ -111,6 +112,8 @@ export interface Job extends Processing {
   company: string | null;
   location: string | null;
   created_at: string;
+  is_shared: boolean; // False for a job that only this person can see.
+  is_open: boolean;
 }
 
 export interface Requirement {
@@ -133,6 +136,8 @@ export interface NewJob {
   company: string;
   location: string;
 }
+
+export type JobChanges = Partial<NewJob & { is_open: boolean }>;
 
 /** null means "not assessed", which is different from a score of zero. */
 export type Points = number | null;

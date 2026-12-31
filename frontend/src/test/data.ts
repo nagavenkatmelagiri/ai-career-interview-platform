@@ -24,7 +24,7 @@ export const resumeDetail: ResumeDetail = {
 
 export const job: Job = {
   id: "j1", status: "COMPLETED", error: null, ready_to_match: true, title: "Kite Developer", company: "Kite Co",
-  location: null, created_at: "2026-01-02T10:00:00Z",
+  location: null, created_at: "2026-01-02T10:00:00Z", is_shared: true, is_open: true,
 };
 
 export const jobDetail: JobDetail = {

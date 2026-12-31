@@ -18,6 +18,12 @@ docker compose -f docker-compose.production.yml --env-file .env.production up -d
 
 For a trial without a certificate, set `HTTPS=False` and `NUM_PROXIES=1`. Open `http://localhost:8080`. The first build downloads about 1 GB. The `prepare` container then checks the settings, updates the database and loads the skill list. The server and worker wait for it.
 
+Only an administrator can add jobs. Create that account once, with the email address in small letters for both the username and the email:
+
+```powershell
+docker compose -f docker-compose.production.yml --env-file .env.production exec server python manage.py createsuperuser
+```
+
 Interviews need Ollama. If it cannot be reached, everything else works and interviews show an error with a retry button. Docker Desktop reaches Ollama on the same computer at `host.docker.internal`. On a Linux server, Ollama must also listen on Docker's private address; do not open it to the internet.
 
 `docker compose -f docker-compose.production.yml --env-file .env.production down` stops everything and keeps the data. **Adding `-v` erases the database and all resumes.**

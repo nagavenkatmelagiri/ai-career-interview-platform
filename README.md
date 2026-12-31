@@ -1,6 +1,6 @@
 # CareerAI: AI career and interview platform
 
-Upload a resume, paste a job description, and see how well they fit, which skills are missing, and how you do in a practice interview. In this setup the AI models run on the same computer as the application, through [Ollama](https://ollama.com), so no outside AI service is used.
+Upload a resume, choose a job, and see how well they fit, which skills are missing, and how you do in a practice interview. In this setup the AI models run on the same computer as the application, through [Ollama](https://ollama.com), so no outside AI service is used.
 
 ![Match report](docs/screenshots/match-report.png)
 
@@ -11,6 +11,7 @@ Upload a resume, paste a job description, and see how well they fit, which skill
 - **Explains the match:** a score out of 100 built from fixed rules, with the sentence behind each matched skill.
 - **Shows skill gaps** for one job and across all of them.
 - **Runs practice interviews:** questions based on the resume and job, answers checked point by point, and a report.
+- **Has an admin area:** only an administrator adds, changes and closes the jobs that everybody sees.
 - **Deletes for good:** one item, or the whole account with its files.
 
 | Dashboard | Practice interview |
@@ -91,7 +92,13 @@ npm ci        # first time only
 npm run dev
 ```
 
-Open `http://localhost:5173`, create an account, upload a resume and paste a job. The API docs are at `http://127.0.0.1:8000/api/docs/`. If a resume stays "Waiting", check that the worker is running. After changing the code, restart the worker; the other two reload by themselves.
+Jobs are added by an administrator. Create that account from `backend/`, and use the email address in small letters for both the username and the email:
+
+```powershell
+venv\Scripts\python manage.py createsuperuser
+```
+
+Open `http://localhost:5173`, log in with that email and add a job under "Manage jobs". Then create an ordinary account, upload a resume and compare it with the job. The API docs are at `http://127.0.0.1:8000/api/docs/`. If a resume stays "Waiting", check that the worker is running. After changing the code, restart the worker; the other two reload by themselves.
 
 To see what the parser reads from a resume without storing anything, run this from `backend/`:
 

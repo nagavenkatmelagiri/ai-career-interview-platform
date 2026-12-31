@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { addJob, chooseInAccountMenu, clearRateLimits, compare, logIn, newAccount, openPage, readJob, register, uploadResume } from "./helpers";
+import { addJob, chooseInAccountMenu, clearRateLimits, compare, logIn, newAccount, openAsAdmin, openPage, readJob, register, uploadResume } from "./helpers";
 
 test.beforeEach(clearRateLimits);
 
@@ -74,8 +74,8 @@ test("from registration to a match report, and nobody else can see it", async ({
   await register(page, ben, "Ben");
   await expect(page.getByText("No matches yet")).toBeVisible();
   await expect(page.getByText("No resumes yet")).toBeVisible();
-  await openPage(page, "Jobs");
-  await expect(page.getByText("No jobs yet")).toBeVisible();
+  await openPage(page, "Jobs"); // The job is shared, but not what Asha did with it.
+  await expect(page.getByRole("link", { name: "Backend Developer" }).first()).toBeVisible();
   await page.goto(reportUrl);
   await expect(page.getByRole("alert")).toContainText(/not|no /i);
   await expect(page.getByText("72.67")).toHaveCount(0);
@@ -89,10 +89,11 @@ test("from registration to a match report, and nobody else can see it", async ({
   await expect(other.getByText("72.67").first()).toBeVisible();
 });
 
-test("a password change ends other sessions, and deleting is permanent", async ({ page, browser }) => {
+test("a password change ends other sessions, only an administrator manages jobs, and deleting is permanent", async ({ page, browser }) => {
   const account = newAccount("chitra");
   await register(page, account, "Chitra");
   await addJob(page, "Pastry Chef", "Example Bakery", readJob("pastry_chef"));
+  const jobUrl = page.url();
 
   const other = await (await browser.newContext()).newPage();
   await other.goto("/login");
@@ -110,18 +111,32 @@ test("a password change ends other sessions, and deleting is permanent", async (
   await openPage(other, "Resumes");
   await expect(other.getByText("Your session has ended. Please log in again.")).toBeVisible();
 
-  await openPage(page, "Jobs");
-  await page.getByRole("link", { name: "Pastry Chef" }).click();
-  await page.getByRole("button", { name: "Delete", exact: true }).focus();
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("dialog")).toContainText("erased permanently");
-  await page.keyboard.press("Escape");
-  await expect(page.locator("dialog")).toHaveCount(0); // Removed, not only closed.
-  await expect(page.getByRole("button", { name: "Delete", exact: true })).toBeFocused();
+  await expect(page.getByRole("link", { name: "Manage jobs" })).toHaveCount(0);
+  await page.goto("/admin/jobs");
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
 
-  await page.keyboard.press("Enter");
-  await page.getByRole("button", { name: "Delete job" }).click();
-  await expect(page.getByText("No jobs yet")).toBeVisible();
+  const boss = await openAsAdmin(browser);
+  await openPage(boss, "Manage jobs");
+  await boss.getByRole("link", { name: "Pastry Chef" }).first().click();
+  await boss.getByRole("button", { name: "Close job" }).click();
+  await expect(boss.getByText("Job closed")).toBeVisible();
+  await page.goto(jobUrl); // Chitra never used it, so for her it is gone.
+  await expect(page.getByRole("alert")).toContainText(/not|no /i);
+
+  await boss.getByRole("button", { name: "Delete", exact: true }).focus();
+  await boss.keyboard.press("Enter");
+  await expect(boss.getByRole("dialog")).toContainText("erased permanently");
+  await boss.keyboard.press("Escape");
+  await expect(boss.locator("dialog")).toHaveCount(0); // Removed, not only closed.
+  await expect(boss.getByRole("button", { name: "Delete", exact: true })).toBeFocused();
+  await boss.setViewportSize({ width: 375, height: 812 });
+  expect(await isTooWide(boss)).toBe(false);
+  await openPage(boss, "Manage jobs");
+  expect(await isTooWide(boss)).toBe(false);
+  await boss.getByRole("link", { name: "Pastry Chef" }).first().click();
+  await boss.getByRole("button", { name: "Delete", exact: true }).click();
+  await boss.getByRole("button", { name: "Delete job" }).click();
+  await expect(boss.getByText("Job deleted")).toBeVisible();
 
   await chooseInAccountMenu(page, "Profile and settings");
   await page.getByRole("button", { name: "Delete account" }).click();

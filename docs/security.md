@@ -20,7 +20,8 @@ Secrets live in `.env` files, which Git ignores.
 - Requests carry a signed token in a header, not a cookie. Another website therefore cannot act for a logged-in person, and CSRF protection is needed only by the admin site.
 - A password change, a disabled account and a deleted account all end every session at once.
 - One address may log in 10 times a minute. One account may have 20 wrong passwords an hour, from any address. After that even the right password must wait, so a stranger could lock someone out for up to an hour.
-- Every query is limited to the caller's own records. Staff get nothing extra through the API.
+- Every query is limited to the caller's own records and the shared jobs. Administrators can also add, change and close shared jobs. They cannot see anybody's resumes, private jobs, comparisons or interviews through the API.
+- Nobody can become an administrator through the website or the API. That needs `manage.py createsuperuser` on the server.
 
 ## Uploads
 

@@ -1,6 +1,6 @@
 // The page for visitors. Every person, resume, job and score here is invented, and labelled as an example.
 import {
-  ArrowRight, BriefcaseBusiness, ChevronDown, CircleCheck, CircleDashed, ClipboardPaste, FileText, FileUp, MessagesSquare,
+  ArrowRight, BriefcaseBusiness, ChevronDown, CircleCheck, CircleDashed, FileText, FileUp, MessagesSquare,
   type LucideIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -27,7 +27,7 @@ export default function LandingPage() {
       <section className={`${CONTENT} pt-24 pb-24`}>
         <div className="deep flex flex-wrap items-center justify-between gap-x-12 gap-y-7 rounded-3xl p-8 sm:p-14">
           <h2 className="max-w-[18ch] flex-1 basis-80 font-display text-[clamp(30px,3.6vw,48px)] leading-[1.08] font-bold tracking-[-0.03em] text-balance text-white">
-            Bring one resume and one job post
+            Bring your resume and pick a job
           </h2>
           <ButtonLink to="/register" color="mint" className="min-h-13 px-6 text-base">
             Check your resume <ArrowRight aria-hidden="true" />
@@ -267,7 +267,7 @@ function Feature({ title, text, wide = false, children }: { title: string; text:
 
 const STEPS: { icon: LucideIcon; title: string; text: string }[] = [
   { icon: FileUp, title: "Upload your resume", text: "Drop in a PDF or DOCX. It is read in the background, and the page updates when it is ready." },
-  { icon: ClipboardPaste, title: "Paste a job post", text: "The required and preferred skills are picked out, so you can see what the job really asks for." },
+  { icon: BriefcaseBusiness, title: "Choose a job", text: "Pick one of the open jobs. Its required and preferred skills are listed, so you can see what it really asks for." },
   { icon: MessagesSquare, title: "Practise the interview", text: "Answer three to eight questions by typing, then read what you covered and what you missed." },
 ];
 

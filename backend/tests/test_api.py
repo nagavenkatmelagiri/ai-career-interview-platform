@@ -61,6 +61,13 @@ def other_api(users):
     return client
 
 
+@pytest.fixture
+def admin_api():
+    client = APIClient()
+    client.force_authenticate(get_user_model().objects.create_user(username="admin", is_staff=True))
+    return client
+
+
 def make_resume(user, **values):
     return Resume.objects.create(**{
         "user": user, "file_name": "cv.pdf", "storage_url": "resumes/secret-path.pdf", "file_size_bytes": 10,
@@ -101,7 +108,7 @@ def test_everything_except_auth_needs_a_login():
         for method in ("get", "post", "delete", "options"):
             assert getattr(APIClient(), method)(path).status_code == 401, (method, path)
         checked += 1
-    assert checked == 15
+    assert checked == 17
 
 
 def test_another_users_objects_do_not_exist(users, api, other_api):
@@ -247,15 +254,15 @@ def test_lists_are_paged_newest_first(api, users):
 # --- Jobs ---------------------------------------------------------------------
 
 
-def test_submit_and_read_a_job(api, users, queued, django_capture_on_commit_callbacks):
+def test_submit_and_read_a_job(admin_api, queued, django_capture_on_commit_callbacks):
     with django_capture_on_commit_callbacks(execute=True):
-        response = api.post(
-            "/api/v1/jobs/", {"title": "Backend Developer", "text": JOB_TEXT, "company": "Northwind"}, format="json")
+        response = admin_api.post(
+            "/api/v1/admin/jobs/", {"title": "Backend Developer", "text": JOB_TEXT, "company": "Northwind"}, format="json")
     assert response.status_code == 201
     body = response.json()
     assert queued == [body["id"]]
     assert (body["status"], body["company"], body["location"]) == ("PENDING", "Northwind", None)
-    detail = api.get(f"/api/v1/jobs/{body['id']}/").json()
+    detail = admin_api.get(f"/api/v1/jobs/{body['id']}/").json()
     assert detail["text"].startswith("About us")
     assert (detail["minimum_years"], detail["requirements"]) == (None, [])
 
@@ -290,18 +297,18 @@ def test_job_detail_groups_alternatives(api, users):
         ({"text": "https://jobs.example.com/123"}, "too_short"),  # Links are not opened.
     ],
 )
-def test_unusable_jobs_are_rejected(api, values, code):
-    response = api.post("/api/v1/jobs/", {"title": "Developer", "text": JOB_TEXT, **values}, format="json")
+def test_unusable_jobs_are_rejected(admin_api, values, code):
+    response = admin_api.post("/api/v1/admin/jobs/", {"title": "Developer", "text": JOB_TEXT, **values}, format="json")
     assert response.status_code == 400
     assert response.json()["code"] == code
     assert not JobDescription.objects.exists()
 
 
-def test_job_needs_title_and_text(api):
-    assert set(api.post("/api/v1/jobs/", {"title": " "}, format="json").json()) == {"title", "text"}
+def test_job_needs_title_and_text(admin_api):
+    assert set(admin_api.post("/api/v1/admin/jobs/", {"title": " "}, format="json").json()) == {"title", "text"}
 
 
-def test_job_status_and_queue_outage(api, users, monkeypatch, django_capture_on_commit_callbacks):
+def test_job_status_and_queue_outage(api, admin_api, users, monkeypatch, django_capture_on_commit_callbacks):
     job = make_job(users[0], parsed_requirements=None)
     assert api.get(f"/api/v1/jobs/{job.pk}/status/").json() == {
         "id": str(job.pk), "status": "PENDING", "error": None, "ready_to_match": False}
@@ -311,17 +318,17 @@ def test_job_status_and_queue_outage(api, users, monkeypatch, django_capture_on_
 
     monkeypatch.setattr(analyze_job_task, "delay", unavailable)
     with django_capture_on_commit_callbacks(execute=True):
-        created = api.post("/api/v1/jobs/", {"title": "Developer", "text": JOB_TEXT}, format="json").json()
+        created = admin_api.post("/api/v1/admin/jobs/", {"title": "Developer", "text": JOB_TEXT}, format="json").json()
     status = api.get(f"/api/v1/jobs/{created['id']}/status/")
     assert status.json()["status"] == "FAILED"
     assert status.json()["error"]["code"] == "queue_unavailable"
     assert "secret-host" not in status.content.decode()
 
 
-def test_job_submissions_are_limited(api, monkeypatch):
+def test_job_submissions_are_limited(admin_api, monkeypatch):
     monkeypatch.setattr(ScopedRateThrottle, "THROTTLE_RATES", {"job_submit": "1/hour"})
     data = {"title": "Developer", "text": JOB_TEXT}
-    assert [api.post("/api/v1/jobs/", data, format="json").status_code for _ in range(2)] == [201, 429]
+    assert [admin_api.post("/api/v1/admin/jobs/", data, format="json").status_code for _ in range(2)] == [201, 429]
 
 
 # --- Matching -----------------------------------------------------------------

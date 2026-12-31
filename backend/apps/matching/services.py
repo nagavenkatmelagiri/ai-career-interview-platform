@@ -4,9 +4,9 @@ from decimal import Decimal
 from django.db import transaction
 
 from ai.matching.scoring import JobSkillInput, Score, score_match
-from apps.jobs.models import JobDescription
+from apps.jobs.models import JobDescription, JobVisibility
 from apps.jobs.requirements import job_requirements
-from apps.jobs.services import JobStatus, job_status
+from apps.jobs.services import JobStatus, job_status, readable_jobs
 from apps.matching.models import MatchAnalysis
 from apps.resumes.models import ParsingStatus, Resume, ResumeSkill
 from apps.resumes.services import resume_error
@@ -31,7 +31,7 @@ class MatchError(Exception):
 
 
 def match_resume_to_job(user, resume_id, job_id) -> dict:
-    """Compare the user's own resume and job, save the result and return a full report.
+    """Compare the user's own resume with a job they may use, save the result and return a full report.
 
     Each resume and job pair has one MatchAnalysis, which is updated on every run.
     """
@@ -41,16 +41,18 @@ def match_resume_to_job(user, resume_id, job_id) -> dict:
 
 
 def lock_ready_pair(user, resume_id, job_id) -> tuple[Resume, JobDescription]:
-    """Return the user's own resume and job once both are analyzed, or raise MatchError.
+    """Return the user's own resume and a job they may use once both are analyzed, or raise MatchError.
 
     Call it in a transaction. Locking both makes simultaneous requests and deletions wait.
     """
     if user is None or user.pk is None:  # filter(user=None) would find jobs that have no owner.
         raise MatchError("not_found", "The resume or job was not found.")
     resume = Resume.objects.select_for_update().filter(pk=resume_id, user=user, is_deleted=False).first()
-    job = JobDescription.objects.select_for_update().filter(pk=job_id, user=user, is_deleted=False).first()
+    job = readable_jobs(user).select_for_update().filter(pk=job_id).first()
     if resume is None or job is None:
         raise MatchError("not_found", "The resume or job was not found.")
+    if job.visibility == JobVisibility.CLOSED:
+        raise MatchError("job_closed", "This job is closed, so nothing new can be started with it.")
     if resume.status == ParsingStatus.FAILED or resume_error(resume, resume.embedding is not None):
         raise MatchError("resume_failed", "The resume could not be processed. Open it to see why.")
     if resume.status != ParsingStatus.COMPLETED or resume.embedding is None:

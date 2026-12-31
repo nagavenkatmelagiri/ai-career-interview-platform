@@ -8,7 +8,7 @@ import { renderApp } from "../test/render";
 
 const profile = {
   id: "u1", email: "asha@example.com", first_name: "Asha", last_name: "", target_title: null,
-  experience_level: "JUNIOR", date_joined: "2026-01-01T00:00:00Z",
+  experience_level: "JUNIOR", date_joined: "2026-01-01T00:00:00Z", is_admin: false,
 };
 const lists = {
   "GET /auth/me": () => ({ data: profile }),
@@ -182,7 +182,7 @@ test("a new person sees the first steps, and one failed list does not hide the o
   renderApp("/dashboard");
   const start = (await screen.findByRole("heading", { name: "Three steps to your first score" })).closest("section")!;
   expect(within(start).getByRole("heading", { name: "Upload your resume, done" })).toBeVisible();
-  expect(within(start).getAllByRole("link").map((link) => link.textContent)).toEqual(["Add a job post"]); // Only the current step.
+  expect(within(start).getAllByRole("link").map((link) => link.textContent)).toEqual(["See the jobs"]); // Only the current step.
   expect(screen.getByText("No matches yet")).toBeVisible();
   expect(screen.getByText("No gaps to show yet")).toBeVisible();
   expect(screen.queryByText(/out of 100/)).not.toBeInTheDocument();
@@ -425,27 +425,39 @@ test("deleting asks first and says that it is permanent", async () => {
 
 // --- Jobs -------------------------------------------------------------------
 
-test("a job is checked, sent with its line breaks and opened", async () => {
-  const user = userEvent.setup();
-  const sent: { text: string }[] = [];
-  mockApi({
-    ...lists, ...jobRoutes,
-    "POST /jobs/": (request) => {
-      sent.push(JSON.parse(request.data));
-      return { status: 201, data: job };
-    },
-  });
-  renderApp("/jobs");
-  await user.click(await screen.findByRole("button", { name: "Add job" }));
-  expect(screen.getByText("Enter a job title.")).toBeVisible();
-  expect(screen.getByText(/too short to analyze/)).toBeVisible();
+test("people see the open jobs, but cannot add or delete a shared one", async () => {
+  mockApi({ ...lists, ...jobRoutes, "GET /jobs/": () => page([job, { ...job, id: "j2", title: "My own job", is_shared: false }]) });
+  const { unmount } = renderApp("/jobs");
+  expect(await screen.findByRole("link", { name: /Kite Developer/ })).toHaveAttribute("href", "/jobs/j1");
+  expect(screen.getByText("Only you can see this").closest("li")).toHaveTextContent("My own job");
+  expect(screen.queryByLabelText("Job title")).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Manage jobs" })).not.toBeInTheDocument();
+  unmount();
 
-  const text = `We build kites.\n- React\n- ${"Docker ".repeat(10)}`;
-  await user.type(screen.getByLabelText("Job title"), "Kite Developer");
-  fireEvent.change(screen.getByLabelText("Job description"), { target: { value: text } });
-  await user.click(screen.getByRole("button", { name: "Add job" }));
-  expect(await screen.findByRole("heading", { name: "Kite Developer" })).toBeVisible();
-  expect(sent[0].text).toBe(text);
+  renderApp("/jobs/j1");
+  expect(await screen.findByText("Minimum experience: 3 years")).toBeVisible();
+  expect(await screen.findByRole("button", { name: "Compare" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+});
+
+test("a job added by the person can still be deleted", async () => {
+  const user = userEvent.setup();
+  const calls = mockApi({
+    ...lists, ...jobRoutes, "GET /jobs/j1/": () => ({ data: { ...jobDetail, is_shared: false } }),
+    "DELETE /jobs/j1/": () => ({ status: 204 }),
+  });
+  renderApp("/jobs/j1");
+  await user.click(await screen.findByRole("button", { name: "Delete" }));
+  await user.click(screen.getByRole("button", { name: "Delete job" }));
+  expect(await screen.findByRole("heading", { name: "Open jobs" })).toBeVisible();
+  expect(calls).toContain("DELETE /jobs/j1/");
+});
+
+test("a closed job says so and offers nothing new", async () => {
+  mockApi({ ...lists, ...jobRoutes, "GET /jobs/j1/": () => ({ data: { ...jobDetail, is_open: false } }) });
+  renderApp("/jobs/j1");
+  expect(await screen.findByText(/^This job is closed/)).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Compare" })).not.toBeInTheDocument();
 });
 
 test("a job shows required and preferred skills and what was assumed", async () => {

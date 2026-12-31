@@ -54,6 +54,12 @@ def people():
             for n in ("owner", "stranger")]
 
 
+@pytest.fixture
+def admin():
+    email = "admin@example.com"
+    return User.objects.create_superuser(username=email, email=email, password=PASSWORD)
+
+
 def client_for(user):
     client = APIClient()
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {AccessToken.for_user(user)}")
@@ -146,6 +152,7 @@ OBJECT_REQUESTS = [
         "/api/v1/jobs/{job_id}/": ("get", "delete"),
         "/api/v1/jobs/{job_id}/status/": ("get",),
         "/api/v1/jobs/{job_id}/match/{resume_id}/": ("get", "post"),
+        "/api/v1/admin/jobs/{job_id}/": ("get", "patch", "delete"),
         "/api/v1/interviews/{interview_id}/": ("get", "delete"),
         "/api/v1/interviews/{interview_id}/retry/": ("post",),
         "/api/v1/interviews/{interview_id}/finish/": ("post",),
@@ -166,7 +173,7 @@ def test_every_object_address_is_covered():
 def test_another_persons_objects_look_like_they_do_not_exist(people, monkeypatch):
     monkeypatch.setattr(ScopedRateThrottle, "THROTTLE_RATES", dict.fromkeys(ScopedRateThrottle.THROTTLE_RATES))
     ids, stranger = own_everything(people[0]), client_for(people[1])
-    people[1].is_staff = people[1].is_superuser = True  # Even staff get nothing through the API.
+    people[1].is_staff = people[1].is_superuser = True  # Administrators manage shared jobs only.
     people[1].save()
     before = counts()
     for method, path in OBJECT_REQUESTS:
@@ -197,9 +204,17 @@ def test_nobody_can_give_themselves_more_rights(people):
         "is_staff": True, "is_superuser": True, "role": "ADMIN", "email": "x@example.com", "id": str(uuid.uuid4())})
     user = User.objects.get(pk=people[0].pk)
     assert (user.is_staff, user.is_superuser, user.role, user.email) == (False, False, "CANDIDATE", people[0].email)
-    # An owner in the request is ignored.
-    client.post("/api/v1/jobs/", {"title": "Developer", "text": "Python developer " * 10, "user": str(people[1].pk)})
-    assert JobDescription.objects.get().user == people[0]
+    client.patch("/api/v1/auth/me", {"is_admin": True}, format="json")
+    assert client.get("/api/v1/auth/me").json()["is_admin"] is False
+
+
+@database
+def test_the_owner_of_a_new_job_cannot_be_chosen(people, admin):
+    client_for(admin).post("/api/v1/admin/jobs/", {
+        "title": "Developer", "text": "Python developer " * 10, "user": str(people[1].pk), "visibility": "PRIVATE"},
+        format="json")
+    job = JobDescription.objects.get()
+    assert (job.user, job.visibility) == (admin, "OPEN")
 
 
 # --- Hostile files ------------------------------------------------------------
@@ -304,12 +319,12 @@ def test_file_names_never_reach_the_disk(people, tmp_path, name):
 
 
 @database
-def test_large_requests_are_refused_unread(people):
+def test_large_requests_are_refused_unread(people, admin):
     client = client_for(people[0])
     big = SimpleUploadedFile("cv.pdf", b"%PDF-1.7" + b"0" * 7 * 1024 * 1024)
     response = client.post("/api/v1/resumes/", {"file": big}, format="multipart")
     assert (response.status_code, response.json()["code"]) == (413, "request_too_large")
-    text = client.post("/api/v1/jobs/", {"title": "x", "text": "a" * 2 * 1024 * 1024}, format="json")
+    text = client_for(admin).post("/api/v1/admin/jobs/", {"title": "x", "text": "a" * 2 * 1024 * 1024}, format="json")
     assert (text.status_code, text.json()["code"]) == (413, "request_too_large")
     assert counts()[:2] == [0, 0]
 
@@ -332,13 +347,13 @@ def test_malformed_logins_are_refused_cleanly(body, content_type, code):
 
 
 @database
-def test_hostile_text_is_stored_as_plain_text(people):
+def test_hostile_text_is_stored_as_plain_text(admin):
     text = "<script>alert(1)</script> '; DROP TABLE jobs; -- \x00 {{7*7}} Python developer " * 5
-    created = client_for(people[0]).post("/api/v1/jobs/", {"title": "Dev\x00eloper", "text": text}, format="json")
+    created = client_for(admin).post("/api/v1/admin/jobs/", {"title": "Dev\x00eloper", "text": text}, format="json")
     # The framework refuses NUL characters. Everything else is only text.
     assert created.status_code == 400
-    created = client_for(people[0]).post(
-        "/api/v1/jobs/", {"title": "Developer", "text": text.replace("\x00", "")}, format="json")
+    created = client_for(admin).post(
+        "/api/v1/admin/jobs/", {"title": "Developer", "text": text.replace("\x00", "")}, format="json")
     assert created.status_code == 201 and created["Content-Type"] == "application/json"
     assert "<script>" in JobDescription.objects.get().raw_text
 
