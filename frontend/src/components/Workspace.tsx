@@ -6,19 +6,22 @@ import { Meter } from "./Meter";
 interface WorkspaceProps {
   title: string;
   detail?: string;
+  back?: { to: string; label: string };
   progress?: { text: string; done: number; total: number };
   actions?: ReactNode;
   children: ReactNode;
 }
 
-/** The frame around one interview: a way back, how far it is, and nothing else. */
-export function Workspace({ title, detail, progress, actions, children }: WorkspaceProps) {
+const INTERVIEWS = { to: "/interviews", label: "Back to all interviews" };
+
+/** The frame around one interview or test: a way back, how far it is, and nothing else. */
+export function Workspace({ title, detail, back = INTERVIEWS, progress, actions, children }: WorkspaceProps) {
   return (
     <>
       <header className="border-b border-line bg-surface">
         <div className="mx-auto flex max-w-340 flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-3.5 sm:px-7">
           <div className="flex min-w-0 flex-1 basis-64 items-center gap-3.5">
-            <Link to="/interviews" aria-label="Back to all interviews" className="grid size-11 shrink-0 place-items-center rounded-control border border-line transition-colors hover:bg-sunken">
+            <Link to={back.to} aria-label={back.label} className="grid size-11 shrink-0 place-items-center rounded-control border border-line transition-colors hover:bg-sunken">
               <ArrowLeft aria-hidden="true" className="size-5" />
             </Link>
             <div className="min-w-0 wrap-anywhere">

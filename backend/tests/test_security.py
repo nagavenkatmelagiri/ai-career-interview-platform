@@ -29,6 +29,7 @@ from apps.interviews.models import InterviewSession, InterviewTurn
 from apps.jobs.models import JobDescription
 from apps.jobs.tasks import analyze_job_task
 from apps.matching.models import MatchAnalysis
+from apps.practice.models import PracticeTest
 from apps.resumes.models import Resume
 from apps.resumes.tasks import parse_resume_task
 from config.production import check_production
@@ -78,11 +79,14 @@ def own_everything(user):
         experience_score=0)
     interview = InterviewSession.objects.create(user=user, resume=resume, job_description=job)
     InterviewTurn.objects.create(session=interview, turn_order=1, question_text="What is a tuple?")
-    return {"resume_id": resume.pk, "job_id": job.pk, "interview_id": interview.pk, "match": match.pk}
+    test = PracticeTest.objects.create(user=user, area="DATABASE", questions=[])
+    return {
+        "resume_id": resume.pk, "job_id": job.pk, "interview_id": interview.pk, "match": match.pk, "test_id": test.pk}
 
 
 def counts():
-    return [model.objects.count() for model in (Resume, JobDescription, MatchAnalysis, InterviewSession, InterviewTurn)]
+    return [model.objects.count() for model in (
+        Resume, JobDescription, MatchAnalysis, InterviewSession, InterviewTurn, PracticeTest)]
 
 
 # --- Tokens -------------------------------------------------------------------
@@ -158,6 +162,8 @@ OBJECT_REQUESTS = [
         "/api/v1/interviews/{interview_id}/finish/": ("post",),
         "/api/v1/interviews/{interview_id}/questions/1/answer/": ("post",),
         "/api/v1/interviews/{interview_id}/questions/1/retry/": ("post",),
+        "/api/v1/practice-tests/{test_id}/": ("get",),
+        "/api/v1/practice-tests/{test_id}/submit/": ("post",),
     }.items() for method in methods]
 
 
@@ -166,6 +172,7 @@ def test_every_object_address_is_covered():
 
     known = {path.replace("{", "<uuid:").replace("}", ">").replace("/1/", "/<int:number>/")
              for _, path in OBJECT_REQUESTS}
+    known.add("/api/v1/admin/questions/<uuid:question_id>/")  # Not personal. test_practice.py checks who may use it.
     assert {path for path in _api_paths() if "<" in path} == known
 
 
@@ -177,11 +184,11 @@ def test_another_persons_objects_look_like_they_do_not_exist(people, monkeypatch
     people[1].save()
     before = counts()
     for method, path in OBJECT_REQUESTS:
-        body = {"answer": "A tuple cannot be changed after it is made."}
-        response = getattr(stranger, method)(path.format(**ids), body if method == "post" else None)
+        body = {"answer": "A tuple cannot be changed after it is made.", "answers": []}
+        response = getattr(stranger, method)(path.format(**ids), body if method == "post" else None, format="json")
         assert response.status_code == 404, (method, path, response.content)
     assert counts() == before
-    for name in ("resumes", "jobs", "matches", "interviews"):
+    for name in ("resumes", "jobs", "matches", "interviews", "practice-tests"):
         assert stranger.get(f"/api/v1/{name}/").json()["count"] == 0
 
 
@@ -376,7 +383,7 @@ def test_every_scope_has_a_limit():
     rates = ScopedRateThrottle.THROTTLE_RATES
     assert set(rates) == {
         "register", "login", "login_failures", "password_change", "account_delete", "resume_upload", "job_submit",
-        "interview_start", "interview_answer"}
+        "interview_start", "interview_answer", "practice_start"}
     assert all(rates.values())
 
 

@@ -278,3 +278,44 @@ export interface Interview extends InterviewListItem {
   questions: InterviewQuestion[];
   report: InterviewReport | null;
 }
+
+export type PracticeArea = "APTITUDE" | "DATABASE";
+
+export interface PracticeTestListItem {
+  id: string;
+  area: PracticeArea;
+  question_count: number;
+  score: number | null; // null until the test is submitted
+  created_at: string;
+  submitted_at: string | null;
+}
+
+export interface TestQuestion {
+  number: number;
+  topic: string;
+  text: string;
+  options: string[];
+  chosen: number | null;
+  correct: number | null; // The solution is null until the test is submitted.
+  explanation: string | null;
+}
+
+export interface PracticeTest extends PracticeTestListItem {
+  questions: TestQuestion[];
+}
+
+export interface NewQuestion {
+  area: PracticeArea;
+  topic: string;
+  text: string;
+  options: string[];
+  correct: number;
+  explanation: string;
+}
+
+/** What an administrator sees. */
+export interface PracticeQuestion extends NewQuestion {
+  id: string;
+  is_active: boolean;
+  created_at: string;
+}

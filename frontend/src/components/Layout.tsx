@@ -1,6 +1,6 @@
 import {
-  BriefcaseBusiness, ChartNoAxesColumn, ChevronsUpDown, ClipboardList, Ellipsis, FileText, GitCompareArrows, LayoutDashboard, LogOut,
-  MessagesSquare, Moon, Sun, UserRound, type LucideIcon,
+  BriefcaseBusiness, ChartNoAxesColumn, ChevronsUpDown, ClipboardList, Ellipsis, FileQuestion, FileText, GitCompareArrows,
+  LayoutDashboard, ListChecks, LogOut, MessagesSquare, Moon, Sun, UserRound, type LucideIcon,
 } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { NavLink, Outlet, useLocation, useNavigationType } from "react-router";
@@ -24,7 +24,11 @@ const JOBS: NavItem = { to: "/jobs", label: "Jobs", icon: BriefcaseBusiness };
 const MATCHES: NavItem = { to: "/matches", label: "Matches", icon: GitCompareArrows };
 const GAPS: NavItem = { to: "/gaps", label: "Skill gaps", icon: ChartNoAxesColumn };
 const INTERVIEWS: NavItem = { to: "/interviews", label: "Interviews", icon: MessagesSquare };
-const MANAGE_JOBS: NavItem = { to: "/admin/jobs", label: "Manage jobs", icon: ClipboardList }; // Administrators only.
+const PRACTICE: NavItem = { to: "/practice", label: "Practice tests", icon: ListChecks };
+const ADMIN: NavItem[] = [
+  { to: "/admin/jobs", label: "Manage jobs", icon: ClipboardList },
+  { to: "/admin/questions", label: "Manage questions", icon: FileQuestion },
+];
 const PROFILE: NavItem = { to: "/profile", label: "Profile and settings", icon: UserRound };
 
 const MENU_ITEM = "flex min-h-11 w-full items-center gap-3 rounded-control px-3 text-left text-[15px] font-medium hover:bg-sunken";
@@ -99,7 +103,7 @@ function SideBar({ profile }: { profile?: Profile }) {
         <Brand />
       </div>
       <nav aria-label="Main" className="flex flex-col gap-1">
-        {[DASHBOARD, RESUMES, JOBS, MATCHES, GAPS, INTERVIEWS, ...(profile?.is_admin ? [MANAGE_JOBS] : [])].map(({ to, label, icon: Icon }) => (
+        {[DASHBOARD, RESUMES, JOBS, MATCHES, GAPS, INTERVIEWS, PRACTICE, ...(profile?.is_admin ? ADMIN : [])].map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to} to={to}
             className={({ isActive }) =>
@@ -137,7 +141,7 @@ function BottomBar({ isAdmin }: { isAdmin?: boolean }) {
   const { pathname } = useLocation();
   const item = "flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs";
   const color = (isActive: boolean) => (isActive ? "font-semibold text-pine-strong" : "font-medium text-ink-2");
-  const more = [JOBS, GAPS, ...(isAdmin ? [MANAGE_JOBS] : []), PROFILE];
+  const more = [JOBS, GAPS, PRACTICE, ...(isAdmin ? ADMIN : []), PROFILE];
   return (
     <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-surface px-1 pb-[env(safe-area-inset-bottom)] lg:hidden">
       {[{ ...DASHBOARD, label: "Home" }, RESUMES, MATCHES, INTERVIEWS].map(({ to, label, icon: Icon }) => (

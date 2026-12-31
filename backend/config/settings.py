@@ -64,6 +64,7 @@ INSTALLED_APPS = [
     'apps.jobs',
     'apps.matching',
     'apps.interviews',
+    'apps.practice',
     'apps.career',
 ]
 
@@ -168,6 +169,7 @@ REST_FRAMEWORK = {
         'job_submit': '30/hour',
         'interview_start': '10/hour',
         'interview_answer': '60/hour',
+        'practice_start': '60/hour',
     },
     # Number of trusted proxies in front of Django. With 0, the X-Forwarded-For header is
     # ignored, so a client cannot avoid the limits by inventing addresses.

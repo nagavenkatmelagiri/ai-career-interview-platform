@@ -23,7 +23,7 @@ src/
     client.ts         Axios, tokens and the shared refresh
     errors.ts         Turns any failure into one ApiError
     polling.ts        When to ask for a status again
-    account.ts, resumes.ts, jobs.ts, matches.ts, interviews.ts, adminJobs.ts   Hooks used by the pages
+    account.ts, resumes.ts, jobs.ts, matches.ts, interviews.ts, practice.ts, adminJobs.ts   Hooks used by the pages
   auth/               Login state, token storage and protected routes
   components/         Reusable parts: layout, buttons, fields, dialog, messages, score rings and bars
   styles/             Fonts, and the colours of the light and dark theme
@@ -43,7 +43,7 @@ A page calls a hook such as `useResumes()`, which returns `data`, `error` and `i
 - **The theme** is light until the person chooses dark. The choice is kept in `localStorage`, only in that browser.
 - **`theme.js` is a separate file** because the Content Security Policy does not allow scripts inside the page.
 - **Motion** is short and stops when the system asks for reduced motion.
-- **Pages:** `/` is the public first page. A person who is logged in goes to `/dashboard`. An open interview (`/interviews/:id`) has its own frame without the menu. `/admin/jobs` shows "Page not found" to everybody but an administrator.
+- **Pages:** `/` is the public first page. A person who is logged in goes to `/dashboard`. An open interview (`/interviews/:id`) or practice test (`/practice/:id`) has its own frame without the menu. `/admin/jobs` and `/admin/questions` show "Page not found" to everybody but an administrator.
 
 ## How a login works
 
@@ -80,7 +80,7 @@ npm run build
 npm run test:e2e
 ```
 
-`npm test` uses a pretend API. `npm run test:e2e` needs Google Chrome, the Docker containers and Ollama with `qwen3:8b`. It starts its own server, worker and website on other ports, uses a separate Redis database and upload folder, and removes its test accounts afterwards. If it is stopped halfway, the next run removes them.
+`npm test` uses a pretend API. `npm run test:e2e` needs Google Chrome, the Docker containers, the starter data (`load_skills` and `load_questions`) and Ollama with `qwen3:8b`. It starts its own server, worker and website on other ports, uses a separate Redis database and upload folder, and removes its test accounts afterwards. If it is stopped halfway, the next run removes them.
 
 To test a site that is already running, such as the [Docker version](../docs/deployment.md), set `E2E_SITE` to its address, and `E2E_ADMIN_EMAIL` and `E2E_ADMIN_PASSWORD` to an administrator account there. The jobs it adds stay on that site. Its test accounts are not removed. The limits of 10 logins a minute and 10 new accounts an hour still apply, so run one test at a time with `-g` and wait a minute between them.
 

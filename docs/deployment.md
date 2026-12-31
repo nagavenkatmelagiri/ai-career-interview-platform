@@ -16,9 +16,9 @@ Copy-Item .env.production.example .env.production   # then fill in the secrets
 docker compose -f docker-compose.production.yml --env-file .env.production up -d --build
 ```
 
-For a trial without a certificate, set `HTTPS=False` and `NUM_PROXIES=1`. Open `http://localhost:8080`. The first build downloads about 1 GB. The `prepare` container then checks the settings, updates the database and loads the skill list. The server and worker wait for it.
+For a trial without a certificate, set `HTTPS=False` and `NUM_PROXIES=1`. Open `http://localhost:8080`. The first build downloads about 1 GB. The `prepare` container then checks the settings, updates the database and loads the skill list and the practice questions. The server and worker wait for it.
 
-Only an administrator can add jobs. Create that account once, with the email address in small letters for both the username and the email:
+Only an administrator can add jobs and practice questions. Create that account once, with the email address in small letters for both the username and the email:
 
 ```powershell
 docker compose -f docker-compose.production.yml --env-file .env.production exec server python manage.py createsuperuser

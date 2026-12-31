@@ -11,7 +11,8 @@ Upload a resume, choose a job, and see how well they fit, which skills are missi
 - **Explains the match:** a score out of 100 built from fixed rules, with the sentence behind each matched skill.
 - **Shows skill gaps** for one job and across all of them.
 - **Runs practice interviews:** questions based on the resume and job, answers checked point by point, and a report.
-- **Has an admin area:** only an administrator adds, changes and closes the jobs that everybody sees.
+- **Has practice tests:** ten multiple-choice questions about aptitude or databases, with an explanation for each answer.
+- **Has an admin area:** only an administrator manages the jobs that everybody sees and the questions of the practice tests.
 - **Deletes for good:** one item, or the whole account with its files.
 
 | Dashboard | Practice interview |
@@ -76,6 +77,7 @@ venv\Scripts\python -m pip install -r requirements/dev.txt
 Copy-Item .env.example .env                   # then fill in SECRET_KEY and the same password
 venv\Scripts\python manage.py migrate
 venv\Scripts\python manage.py load_skills     # adds the skill list and its embeddings
+venv\Scripts\python manage.py load_questions  # adds the questions of the practice tests
 venv\Scripts\python manage.py runserver
 ```
 
@@ -128,9 +130,10 @@ Run from `backend/` with `venv\Scripts\python manage.py`. All are safe to repeat
 | `embed_skills` | Rebuild embeddings of skills changed outside the list |
 | `analyze_resumes` | Find skills for parsed resumes that have none (`--all` for every one) |
 | `analyze_jobs` | Analyze job descriptions that are pending or failed |
+| `load_questions` | Add missing starter questions from `apps/practice/data/questions.json`; never changes existing ones |
 | `erase_leftovers` | List data that older versions only hid, and files without a resume. Erases only with `--erase` |
 
-The first four accept `--dry-run`.
+All except `load_questions` and `erase_leftovers` accept `--dry-run`.
 
 ## Folders
 

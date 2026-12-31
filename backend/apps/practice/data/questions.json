@@ -1,0 +1,1122 @@
+[
+  {
+    "code": "aptitude-01",
+    "area": "APTITUDE",
+    "topic": "Percentages",
+    "text": "What is 15% of 240?",
+    "options": [
+      "32",
+      "36",
+      "38",
+      "40"
+    ],
+    "answer": "36",
+    "explanation": "10% of 240 is 24 and 5% is 12, so 15% is 24 + 12 = 36."
+  },
+  {
+    "code": "aptitude-02",
+    "area": "APTITUDE",
+    "topic": "Percentages",
+    "text": "The price of a phone cover rises from ₹800 to ₹920. What is the percentage increase?",
+    "options": [
+      "12%",
+      "15%",
+      "18%",
+      "20%"
+    ],
+    "answer": "15%",
+    "explanation": "The increase is ₹120. 120 ÷ 800 = 0.15, which is 15%."
+  },
+  {
+    "code": "aptitude-03",
+    "area": "APTITUDE",
+    "topic": "Percentages",
+    "text": "A number is increased by 20%, and the result is then decreased by 20%. What is the overall change?",
+    "options": [
+      "A decrease of 4%",
+      "No change",
+      "An increase of 4%",
+      "A decrease of 2%"
+    ],
+    "answer": "A decrease of 4%",
+    "explanation": "Start with 100. It becomes 120, and 20% of 120 is 24, which leaves 96. That is 4% less than 100."
+  },
+  {
+    "code": "aptitude-04",
+    "area": "APTITUDE",
+    "topic": "Percentages",
+    "text": "A student needs 40% of the total marks to pass. She scores 178 and fails by 22 marks. What are the total marks?",
+    "options": [
+      "450",
+      "480",
+      "500",
+      "550"
+    ],
+    "answer": "500",
+    "explanation": "The pass mark is 178 + 22 = 200. If 200 is 40% of the total, the total is 200 ÷ 0.4 = 500."
+  },
+  {
+    "code": "aptitude-05",
+    "area": "APTITUDE",
+    "topic": "Percentages",
+    "text": "A jacket is priced at ₹1,500. The shop takes off 10%, and then 20% of the reduced price. What is the final price?",
+    "options": [
+      "₹1,050",
+      "₹1,080",
+      "₹1,100",
+      "₹1,200"
+    ],
+    "answer": "₹1,080",
+    "explanation": "After 10% off the price is ₹1,350. 20% of ₹1,350 is ₹270, so the final price is ₹1,080."
+  },
+  {
+    "code": "aptitude-06",
+    "area": "APTITUDE",
+    "topic": "Percentages",
+    "text": "A trader buys a lamp for ₹500 and sells it for ₹600. What is the profit as a percentage of the cost?",
+    "options": [
+      "10%",
+      "15%",
+      "20%",
+      "25%"
+    ],
+    "answer": "20%",
+    "explanation": "The profit is ₹100. 100 ÷ 500 = 0.20, which is 20% of the cost."
+  },
+  {
+    "code": "aptitude-07",
+    "area": "APTITUDE",
+    "topic": "Ratios",
+    "text": "₹720 is divided between two friends in the ratio 4:5. How much is the larger share?",
+    "options": [
+      "₹320",
+      "₹360",
+      "₹400",
+      "₹450"
+    ],
+    "answer": "₹400",
+    "explanation": "There are 9 equal parts of ₹80. The larger share has 5 parts, which is ₹400."
+  },
+  {
+    "code": "aptitude-08",
+    "area": "APTITUDE",
+    "topic": "Ratios",
+    "text": "If A:B = 2:3 and B:C = 4:5, what is A:C?",
+    "options": [
+      "2:5",
+      "8:15",
+      "3:5",
+      "6:5"
+    ],
+    "answer": "8:15",
+    "explanation": "Make B equal in both ratios: A:B = 8:12 and B:C = 12:15. So A:C = 8:15."
+  },
+  {
+    "code": "aptitude-09",
+    "area": "APTITUDE",
+    "topic": "Ratios",
+    "text": "A class of 40 students has boys and girls in the ratio 3:2. Four more girls join. What is the new ratio of boys to girls?",
+    "options": [
+      "3:2",
+      "4:3",
+      "6:5",
+      "5:6"
+    ],
+    "answer": "6:5",
+    "explanation": "There were 24 boys and 16 girls. With 20 girls the ratio is 24:20, which is 6:5."
+  },
+  {
+    "code": "aptitude-10",
+    "area": "APTITUDE",
+    "topic": "Ratios",
+    "text": "A 30 litre mixture has milk and water in the ratio 4:1. How much water must be added to make the ratio 2:1?",
+    "options": [
+      "4 litres",
+      "6 litres",
+      "8 litres",
+      "12 litres"
+    ],
+    "answer": "6 litres",
+    "explanation": "The mixture has 24 litres of milk and 6 litres of water. A ratio of 2:1 needs 12 litres of water, so 6 more litres are added."
+  },
+  {
+    "code": "aptitude-11",
+    "area": "APTITUDE",
+    "topic": "Time and work",
+    "text": "Anil can finish a job in 12 days and Bina can finish it in 6 days. How long do they need together?",
+    "options": [
+      "3 days",
+      "4 days",
+      "5 days",
+      "9 days"
+    ],
+    "answer": "4 days",
+    "explanation": "In one day they finish 1/12 + 1/6 = 1/4 of the job, so together they need 4 days."
+  },
+  {
+    "code": "aptitude-12",
+    "area": "APTITUDE",
+    "topic": "Time and work",
+    "text": "8 workers finish a wall in 15 days. How long would 10 workers need at the same speed?",
+    "options": [
+      "10 days",
+      "12 days",
+      "14 days",
+      "18 days"
+    ],
+    "answer": "12 days",
+    "explanation": "The wall takes 8 × 15 = 120 days of work. 120 ÷ 10 workers = 12 days."
+  },
+  {
+    "code": "aptitude-13",
+    "area": "APTITUDE",
+    "topic": "Time and work",
+    "text": "A pipe fills an empty tank in 4 hours. A leak would empty the full tank in 12 hours. How long does the pipe take to fill the tank with the leak open?",
+    "options": [
+      "3 hours",
+      "6 hours",
+      "8 hours",
+      "16 hours"
+    ],
+    "answer": "6 hours",
+    "explanation": "Each hour 1/4 − 1/12 = 1/6 of the tank is filled, so it takes 6 hours."
+  },
+  {
+    "code": "aptitude-14",
+    "area": "APTITUDE",
+    "topic": "Time and work",
+    "text": "Two people together finish a job in 8 days. One of them alone needs 12 days. How long does the other need alone?",
+    "options": [
+      "16 days",
+      "20 days",
+      "24 days",
+      "36 days"
+    ],
+    "answer": "24 days",
+    "explanation": "The other person does 1/8 − 1/12 = 1/24 of the job each day, so they need 24 days."
+  },
+  {
+    "code": "aptitude-15",
+    "area": "APTITUDE",
+    "topic": "Speed and distance",
+    "text": "A bus covers 180 km in 2.5 hours. What is its average speed?",
+    "options": [
+      "70 km/h",
+      "72 km/h",
+      "75 km/h",
+      "80 km/h"
+    ],
+    "answer": "72 km/h",
+    "explanation": "Speed is distance divided by time: 180 ÷ 2.5 = 72 km/h."
+  },
+  {
+    "code": "aptitude-16",
+    "area": "APTITUDE",
+    "topic": "Speed and distance",
+    "text": "A train 150 metres long passes a pole in 9 seconds. What is its speed?",
+    "options": [
+      "54 km/h",
+      "60 km/h",
+      "66 km/h",
+      "72 km/h"
+    ],
+    "answer": "60 km/h",
+    "explanation": "150 ÷ 9 = 16.67 metres per second. Multiply by 3.6 to get 60 km/h."
+  },
+  {
+    "code": "aptitude-17",
+    "area": "APTITUDE",
+    "topic": "Speed and distance",
+    "text": "A car goes to a town at 40 km/h and returns by the same road at 60 km/h. What is its average speed for the whole trip?",
+    "options": [
+      "45 km/h",
+      "48 km/h",
+      "50 km/h",
+      "52 km/h"
+    ],
+    "answer": "48 km/h",
+    "explanation": "Take a distance of 120 km. The trip takes 3 + 2 = 5 hours for 240 km, which is 48 km/h. It is not 50, because more time is spent at the lower speed."
+  },
+  {
+    "code": "aptitude-18",
+    "area": "APTITUDE",
+    "topic": "Speed and distance",
+    "text": "A train 200 metres long moves at 72 km/h. How long does it take to cross a bridge 300 metres long?",
+    "options": [
+      "15 seconds",
+      "20 seconds",
+      "25 seconds",
+      "30 seconds"
+    ],
+    "answer": "25 seconds",
+    "explanation": "72 km/h is 20 metres per second. The train must cover 200 + 300 = 500 metres, which takes 25 seconds."
+  },
+  {
+    "code": "aptitude-19",
+    "area": "APTITUDE",
+    "topic": "Speed and distance",
+    "text": "Two cars are 300 km apart and drive towards each other at 70 km/h and 80 km/h. When do they meet?",
+    "options": [
+      "After 1.5 hours",
+      "After 2 hours",
+      "After 2.5 hours",
+      "After 3 hours"
+    ],
+    "answer": "After 2 hours",
+    "explanation": "The gap closes at 70 + 80 = 150 km/h. 300 ÷ 150 = 2 hours."
+  },
+  {
+    "code": "aptitude-20",
+    "area": "APTITUDE",
+    "topic": "Averages",
+    "text": "The average of five numbers is 18. The number 22 is removed. What is the average of the other four?",
+    "options": [
+      "16",
+      "17",
+      "18",
+      "19"
+    ],
+    "answer": "17",
+    "explanation": "The five numbers add up to 90. Without 22 they add up to 68, and 68 ÷ 4 = 17."
+  },
+  {
+    "code": "aptitude-21",
+    "area": "APTITUDE",
+    "topic": "Averages",
+    "text": "What is the average of the whole numbers from 1 to 10?",
+    "options": [
+      "5",
+      "5.5",
+      "6",
+      "10"
+    ],
+    "answer": "5.5",
+    "explanation": "The numbers add up to 55, and 55 ÷ 10 = 5.5."
+  },
+  {
+    "code": "aptitude-22",
+    "area": "APTITUDE",
+    "topic": "Averages",
+    "text": "A batter averages 40 runs over 9 innings and scores 90 in the tenth. What is the new average?",
+    "options": [
+      "44",
+      "45",
+      "46",
+      "50"
+    ],
+    "answer": "45",
+    "explanation": "The first 9 innings give 360 runs. With 90 more the total is 450, and 450 ÷ 10 = 45."
+  },
+  {
+    "code": "aptitude-23",
+    "area": "APTITUDE",
+    "topic": "Averages",
+    "text": "The average age of four people is 25. When a fifth person joins, the average becomes 27. How old is the fifth person?",
+    "options": [
+      "29",
+      "33",
+      "35",
+      "37"
+    ],
+    "answer": "35",
+    "explanation": "The ages first add up to 100 and then to 5 × 27 = 135. The difference is 35."
+  },
+  {
+    "code": "aptitude-24",
+    "area": "APTITUDE",
+    "topic": "Probability",
+    "text": "Two fair coins are tossed. What is the probability of at least one head?",
+    "options": [
+      "1/4",
+      "1/2",
+      "2/3",
+      "3/4"
+    ],
+    "answer": "3/4",
+    "explanation": "Only one of the four equally likely results, two tails, has no head. So the probability is 3/4."
+  },
+  {
+    "code": "aptitude-25",
+    "area": "APTITUDE",
+    "topic": "Probability",
+    "text": "A fair six-sided die is rolled. What is the probability of a number greater than 4?",
+    "options": [
+      "1/6",
+      "1/3",
+      "1/2",
+      "2/3"
+    ],
+    "answer": "1/3",
+    "explanation": "Two of the six numbers, 5 and 6, are greater than 4. 2/6 = 1/3."
+  },
+  {
+    "code": "aptitude-26",
+    "area": "APTITUDE",
+    "topic": "Probability",
+    "text": "A bag holds 5 red balls and 3 blue balls. One ball is taken without looking. What is the probability that it is red?",
+    "options": [
+      "3/8",
+      "1/2",
+      "3/5",
+      "5/8"
+    ],
+    "answer": "5/8",
+    "explanation": "5 of the 8 balls are red, so the probability is 5/8."
+  },
+  {
+    "code": "aptitude-27",
+    "area": "APTITUDE",
+    "topic": "Probability",
+    "text": "Two fair six-sided dice are rolled. What is the probability that the sum is 7?",
+    "options": [
+      "1/12",
+      "5/36",
+      "1/6",
+      "7/36"
+    ],
+    "answer": "1/6",
+    "explanation": "6 of the 36 equally likely pairs add up to 7. 6/36 = 1/6."
+  },
+  {
+    "code": "aptitude-28",
+    "area": "APTITUDE",
+    "topic": "Probability",
+    "text": "One card is drawn from a normal pack of 52 cards. What is the probability that it is a king or a queen?",
+    "options": [
+      "1/26",
+      "1/13",
+      "2/13",
+      "4/13"
+    ],
+    "answer": "2/13",
+    "explanation": "There are 4 kings and 4 queens. 8/52 = 2/13."
+  },
+  {
+    "code": "aptitude-29",
+    "area": "APTITUDE",
+    "topic": "Number series",
+    "text": "What comes next: 3, 6, 12, 24, ?",
+    "options": [
+      "36",
+      "42",
+      "48",
+      "50"
+    ],
+    "answer": "48",
+    "explanation": "Each number is twice the one before it, and 24 × 2 = 48."
+  },
+  {
+    "code": "aptitude-30",
+    "area": "APTITUDE",
+    "topic": "Number series",
+    "text": "What comes next: 1, 4, 9, 16, 25, ?",
+    "options": [
+      "30",
+      "35",
+      "36",
+      "49"
+    ],
+    "answer": "36",
+    "explanation": "These are the squares of 1, 2, 3, 4 and 5. The next one is 6 × 6 = 36."
+  },
+  {
+    "code": "aptitude-31",
+    "area": "APTITUDE",
+    "topic": "Number series",
+    "text": "What comes next: 2, 3, 5, 8, 12, ?",
+    "options": [
+      "15",
+      "16",
+      "17",
+      "18"
+    ],
+    "answer": "17",
+    "explanation": "The differences grow by one: 1, 2, 3, 4 and then 5. So 12 + 5 = 17."
+  },
+  {
+    "code": "aptitude-32",
+    "area": "APTITUDE",
+    "topic": "Number series",
+    "text": "What comes next: 81, 27, 9, 3, ?",
+    "options": [
+      "0",
+      "1",
+      "2",
+      "6"
+    ],
+    "answer": "1",
+    "explanation": "Each number is the one before it divided by 3, and 3 ÷ 3 = 1."
+  },
+  {
+    "code": "aptitude-33",
+    "area": "APTITUDE",
+    "topic": "Number series",
+    "text": "What comes next: 1, 1, 2, 3, 5, 8, ?",
+    "options": [
+      "11",
+      "12",
+      "13",
+      "15"
+    ],
+    "answer": "13",
+    "explanation": "Each number is the sum of the two before it, and 5 + 8 = 13."
+  },
+  {
+    "code": "aptitude-34",
+    "area": "APTITUDE",
+    "topic": "Logical reasoning",
+    "text": "All roses are flowers. All flowers need water. What must be true?",
+    "options": [
+      "Everything that needs water is a rose",
+      "Some roses do not need water",
+      "No flowers are roses",
+      "All roses need water"
+    ],
+    "answer": "All roses need water",
+    "explanation": "Every rose is a flower, and every flower needs water, so every rose needs water."
+  },
+  {
+    "code": "aptitude-35",
+    "area": "APTITUDE",
+    "topic": "Logical reasoning",
+    "text": "In a code, CAT is written as DBU. How is DOG written in the same code?",
+    "options": [
+      "EPH",
+      "CNF",
+      "EPG",
+      "FPH"
+    ],
+    "answer": "EPH",
+    "explanation": "Each letter moves one place forward: D to E, O to P and G to H."
+  },
+  {
+    "code": "aptitude-36",
+    "area": "APTITUDE",
+    "topic": "Logical reasoning",
+    "text": "Ravi faces north. He turns right, turns right again, and then turns left. Which way does he face now?",
+    "options": [
+      "North",
+      "East",
+      "South",
+      "West"
+    ],
+    "answer": "East",
+    "explanation": "From north, a right turn faces east and the next one faces south. A left turn from south faces east."
+  },
+  {
+    "code": "aptitude-37",
+    "area": "APTITUDE",
+    "topic": "Logical reasoning",
+    "text": "Meena is taller than Asha. Asha is taller than Priya. Kiran is taller than Meena. Who is the shortest?",
+    "options": [
+      "Asha",
+      "Kiran",
+      "Priya",
+      "Meena"
+    ],
+    "answer": "Priya",
+    "explanation": "From tallest to shortest the order is Kiran, Meena, Asha, Priya."
+  },
+  {
+    "code": "aptitude-38",
+    "area": "APTITUDE",
+    "topic": "Logical reasoning",
+    "text": "Arjun points to a photo of a boy and says, “He is the son of my father's only son.” Who is the boy?",
+    "options": [
+      "Arjun's brother",
+      "Arjun's father",
+      "Arjun's nephew",
+      "Arjun's son"
+    ],
+    "answer": "Arjun's son",
+    "explanation": "The only son of Arjun's father is Arjun himself, so the boy is Arjun's son."
+  },
+  {
+    "code": "aptitude-39",
+    "area": "APTITUDE",
+    "topic": "Logical reasoning",
+    "text": "Today is Wednesday. What day will it be in 100 days?",
+    "options": [
+      "Friday",
+      "Thursday",
+      "Saturday",
+      "Sunday"
+    ],
+    "answer": "Friday",
+    "explanation": "98 days are exactly 14 weeks, so 100 days later is two days after Wednesday."
+  },
+  {
+    "code": "aptitude-40",
+    "area": "APTITUDE",
+    "topic": "Logical reasoning",
+    "text": "Six people meet, and everyone shakes hands once with everyone else. How many handshakes are there?",
+    "options": [
+      "12",
+      "15",
+      "30",
+      "36"
+    ],
+    "answer": "15",
+    "explanation": "Each of the 6 people shakes 5 hands, which gives 30, but that counts every handshake twice. 30 ÷ 2 = 15."
+  },
+  {
+    "code": "database-01",
+    "area": "DATABASE",
+    "topic": "SQL queries",
+    "text": "Which clause filters groups after GROUP BY has formed them?",
+    "options": [
+      "HAVING",
+      "WHERE",
+      "ORDER BY",
+      "DISTINCT"
+    ],
+    "answer": "HAVING",
+    "explanation": "WHERE filters single rows before grouping. HAVING filters the groups afterwards."
+  },
+  {
+    "code": "database-02",
+    "area": "DATABASE",
+    "topic": "SQL queries",
+    "text": "What does COUNT(email) count?",
+    "options": [
+      "All rows in the table",
+      "Rows where email is not NULL",
+      "Only the different email values",
+      "Rows where email is NULL"
+    ],
+    "answer": "Rows where email is not NULL",
+    "explanation": "COUNT with a column skips NULL. COUNT(*) counts every row, and COUNT(DISTINCT email) counts different values."
+  },
+  {
+    "code": "database-03",
+    "area": "DATABASE",
+    "topic": "SQL queries",
+    "text": "Which keyword removes repeated rows from the result of a SELECT?",
+    "options": [
+      "UNIQUE",
+      "SINGLE",
+      "DISTINCT",
+      "LIMIT"
+    ],
+    "answer": "DISTINCT",
+    "explanation": "SELECT DISTINCT returns each different row once. UNIQUE is used for constraints and indexes."
+  },
+  {
+    "code": "database-04",
+    "area": "DATABASE",
+    "topic": "SQL queries",
+    "text": "Which condition finds the rows where email is NULL?",
+    "options": [
+      "WHERE email = NULL",
+      "WHERE email = 'NULL'",
+      "WHERE email LIKE NULL",
+      "WHERE email IS NULL"
+    ],
+    "answer": "WHERE email IS NULL",
+    "explanation": "Comparing anything with NULL gives unknown, not true. IS NULL is the correct test."
+  },
+  {
+    "code": "database-05",
+    "area": "DATABASE",
+    "topic": "SQL queries",
+    "text": "Which names does the condition name LIKE 'A%' find?",
+    "options": [
+      "Names that start with A",
+      "Names that end with A",
+      "Names that contain an A anywhere",
+      "Names of exactly two letters"
+    ],
+    "answer": "Names that start with A",
+    "explanation": "The % sign stands for any number of characters, so the name must start with A."
+  },
+  {
+    "code": "database-06",
+    "area": "DATABASE",
+    "topic": "SQL queries",
+    "text": "What is the difference between UNION and UNION ALL?",
+    "options": [
+      "UNION keeps repeated rows, UNION ALL removes them",
+      "UNION removes repeated rows, UNION ALL keeps them",
+      "UNION joins columns, UNION ALL joins rows",
+      "UNION sorts the rows, UNION ALL removes NULL values"
+    ],
+    "answer": "UNION removes repeated rows, UNION ALL keeps them",
+    "explanation": "Both put the rows of two queries together. UNION also removes duplicates, which takes extra work."
+  },
+  {
+    "code": "database-07",
+    "area": "DATABASE",
+    "topic": "SQL queries",
+    "text": "What does DELETE FROM orders; do when it has no WHERE clause?",
+    "options": [
+      "It deletes the table and its rows",
+      "It deletes only the first row",
+      "It deletes every row but keeps the table",
+      "It fails because WHERE is required"
+    ],
+    "answer": "It deletes every row but keeps the table",
+    "explanation": "DELETE removes rows, and without WHERE that means all of them. DROP TABLE would remove the table itself."
+  },
+  {
+    "code": "database-08",
+    "area": "DATABASE",
+    "topic": "SQL queries",
+    "text": "In which part of a SELECT does the database logically start?",
+    "options": [
+      "SELECT",
+      "WHERE",
+      "ORDER BY",
+      "FROM"
+    ],
+    "answer": "FROM",
+    "explanation": "The logical order is FROM, WHERE, GROUP BY, HAVING, SELECT and then ORDER BY."
+  },
+  {
+    "code": "database-09",
+    "area": "DATABASE",
+    "topic": "SQL queries",
+    "text": "A score column holds 10, NULL and 20. What does AVG(score) return?",
+    "options": [
+      "15",
+      "10",
+      "30",
+      "NULL"
+    ],
+    "answer": "15",
+    "explanation": "AVG skips NULL, so it is (10 + 20) ÷ 2 = 15."
+  },
+  {
+    "code": "database-10",
+    "area": "DATABASE",
+    "topic": "Joins",
+    "text": "Which rows does an INNER JOIN return?",
+    "options": [
+      "All rows of the left table and any matches",
+      "Only rows with a match in both tables",
+      "All rows of both tables",
+      "Only rows without a match"
+    ],
+    "answer": "Only rows with a match in both tables",
+    "explanation": "An inner join leaves out every row that has no partner in the other table."
+  },
+  {
+    "code": "database-11",
+    "area": "DATABASE",
+    "topic": "Joins",
+    "text": "In a LEFT JOIN, what happens to a row of the left table that has no match?",
+    "options": [
+      "It is left out of the result",
+      "It is returned with the values of the last row that did match",
+      "It is returned with NULL for the right table's columns",
+      "It makes the query fail"
+    ],
+    "answer": "It is returned with NULL for the right table's columns",
+    "explanation": "A left join keeps every row of the left table and fills the missing side with NULL."
+  },
+  {
+    "code": "database-12",
+    "area": "DATABASE",
+    "topic": "Joins",
+    "text": "Table A has 4 rows and table B has 5 rows. How many rows does A CROSS JOIN B return?",
+    "options": [
+      "4",
+      "5",
+      "9",
+      "20"
+    ],
+    "answer": "20",
+    "explanation": "A cross join pairs every row of A with every row of B: 4 × 5 = 20."
+  },
+  {
+    "code": "database-13",
+    "area": "DATABASE",
+    "topic": "Joins",
+    "text": "An employees table has a manager_id column that points to another employee. Which join lists employees with their managers' names?",
+    "options": [
+      "A cross join",
+      "A natural join",
+      "A union",
+      "A self join"
+    ],
+    "answer": "A self join",
+    "explanation": "The table is joined to itself with two aliases: one for the employee and one for the manager."
+  },
+  {
+    "code": "database-14",
+    "area": "DATABASE",
+    "topic": "Joins",
+    "text": "Which query finds the customers who have no orders?",
+    "options": [
+      "customers LEFT JOIN orders, keeping rows where orders.id IS NULL",
+      "customers INNER JOIN orders, keeping rows where orders.id IS NULL",
+      "customers CROSS JOIN orders, keeping rows where orders.id IS NOT NULL",
+      "customers INNER JOIN orders, grouped by customers.id"
+    ],
+    "answer": "customers LEFT JOIN orders, keeping rows where orders.id IS NULL",
+    "explanation": "The left join keeps customers without orders, and their order columns are NULL. An inner join would drop them."
+  },
+  {
+    "code": "database-15",
+    "area": "DATABASE",
+    "topic": "Joins",
+    "text": "Table A has the ids 1, 2 and 3. Table B has the ids 2, 3 and 4. How many rows does a FULL OUTER JOIN on id return?",
+    "options": [
+      "2",
+      "3",
+      "4",
+      "6"
+    ],
+    "answer": "4",
+    "explanation": "Ids 2 and 3 match, 1 is only in A, and 4 is only in B. That makes 4 rows."
+  },
+  {
+    "code": "database-16",
+    "area": "DATABASE",
+    "topic": "Joins",
+    "text": "There are 3 customers. The first has 2 orders, the second has 1 and the third has none. How many rows does customers LEFT JOIN orders return?",
+    "options": [
+      "2",
+      "3",
+      "4",
+      "5"
+    ],
+    "answer": "4",
+    "explanation": "The first customer gives 2 rows, the second gives 1, and the third gives 1 row with NULL: 4 in total."
+  },
+  {
+    "code": "database-17",
+    "area": "DATABASE",
+    "topic": "Keys",
+    "text": "What must be true for a primary key?",
+    "options": [
+      "Its values are always numbers",
+      "Its values are unique and never NULL",
+      "Its values are unique but may be NULL",
+      "Its values are the same in every table"
+    ],
+    "answer": "Its values are unique and never NULL",
+    "explanation": "A primary key identifies one row, so it cannot repeat or be empty. It can be a number, text or another type."
+  },
+  {
+    "code": "database-18",
+    "area": "DATABASE",
+    "topic": "Keys",
+    "text": "What is the main job of a foreign key?",
+    "options": [
+      "To make every query on the table faster",
+      "To encrypt the values in a column",
+      "To make sure a value exists in the table it points to",
+      "To number new rows automatically when they are inserted"
+    ],
+    "answer": "To make sure a value exists in the table it points to",
+    "explanation": "A foreign key keeps references valid. For example, an order cannot point to a customer who does not exist."
+  },
+  {
+    "code": "database-19",
+    "area": "DATABASE",
+    "topic": "Keys",
+    "text": "What is a composite key?",
+    "options": [
+      "A key that is stored in two tables",
+      "A key that contains letters and numbers",
+      "A key that changes with every update",
+      "A key made of two or more columns"
+    ],
+    "answer": "A key made of two or more columns",
+    "explanation": "Sometimes only a combination is unique, such as student_id with course_id."
+  },
+  {
+    "code": "database-20",
+    "area": "DATABASE",
+    "topic": "Keys",
+    "text": "What is a candidate key?",
+    "options": [
+      "A smallest set of columns that identifies each row",
+      "Any column that has an index",
+      "A column that may hold repeated values",
+      "A column copied from another table to make joins possible"
+    ],
+    "answer": "A smallest set of columns that identifies each row",
+    "explanation": "A table can have several candidate keys. One of them is chosen as the primary key."
+  },
+  {
+    "code": "database-21",
+    "area": "DATABASE",
+    "topic": "Keys",
+    "text": "How many primary keys can one table have?",
+    "options": [
+      "Two",
+      "One",
+      "One for each column",
+      "As many as needed"
+    ],
+    "answer": "One",
+    "explanation": "A table has at most one primary key, although that key may consist of several columns."
+  },
+  {
+    "code": "database-22",
+    "area": "DATABASE",
+    "topic": "Keys",
+    "text": "A foreign key uses ON DELETE CASCADE. What happens when a parent row is deleted?",
+    "options": [
+      "The delete is refused",
+      "The child rows stay and point to a row that is gone",
+      "The child rows that point to it are deleted too",
+      "The child table is dropped"
+    ],
+    "answer": "The child rows that point to it are deleted too",
+    "explanation": "CASCADE passes the delete on to the child rows. RESTRICT would refuse it instead."
+  },
+  {
+    "code": "database-23",
+    "area": "DATABASE",
+    "topic": "Normalization",
+    "text": "What does first normal form (1NF) require?",
+    "options": [
+      "Every table has a foreign key",
+      "Every table has at most five columns",
+      "Each column has an index and a default value",
+      "Each column holds a single value in each row"
+    ],
+    "answer": "Each column holds a single value in each row",
+    "explanation": "A list such as “red, blue” in one column breaks 1NF. Each value belongs in its own row."
+  },
+  {
+    "code": "database-24",
+    "area": "DATABASE",
+    "topic": "Normalization",
+    "text": "What does second normal form (2NF) remove?",
+    "options": [
+      "Columns that depend on only part of a composite key",
+      "Columns that may be NULL",
+      "Rows that appear more than once in the same table",
+      "Tables without an index"
+    ],
+    "answer": "Columns that depend on only part of a composite key",
+    "explanation": "In 2NF every other column depends on the whole key, not on a part of it."
+  },
+  {
+    "code": "database-25",
+    "area": "DATABASE",
+    "topic": "Normalization",
+    "text": "What does third normal form (3NF) remove?",
+    "options": [
+      "Columns that hold text",
+      "Columns that depend on another non-key column",
+      "Columns that are part of the key",
+      "Columns that are used in joins with other tables"
+    ],
+    "answer": "Columns that depend on another non-key column",
+    "explanation": "This is called a transitive dependency. The other column belongs in a table of its own."
+  },
+  {
+    "code": "database-26",
+    "area": "DATABASE",
+    "topic": "Normalization",
+    "text": "What is the main purpose of normalization?",
+    "options": [
+      "To make every query run faster, even on large tables",
+      "To keep all data in one table",
+      "To avoid storing the same fact in many places",
+      "To protect data with a password"
+    ],
+    "answer": "To avoid storing the same fact in many places",
+    "explanation": "When a fact is stored once, it cannot become inconsistent. Queries may need more joins in return."
+  },
+  {
+    "code": "database-27",
+    "area": "DATABASE",
+    "topic": "Normalization",
+    "text": "Why might a team denormalize a table on purpose?",
+    "options": [
+      "To save as much storage as possible",
+      "To make updates simpler and safer",
+      "To remove repeated data",
+      "To read data faster with fewer joins"
+    ],
+    "answer": "To read data faster with fewer joins",
+    "explanation": "Repeating some data can speed up reads. The cost is more storage and more care when updating."
+  },
+  {
+    "code": "database-28",
+    "area": "DATABASE",
+    "topic": "Normalization",
+    "text": "A table is orders(order_id, customer_id, customer_city). Its key is order_id, and the city depends on the customer. Which normal form does it break?",
+    "options": [
+      "Third normal form (3NF)",
+      "First normal form (1NF)",
+      "Second normal form (2NF)",
+      "None of them"
+    ],
+    "answer": "Third normal form (3NF)",
+    "explanation": "customer_city depends on customer_id, which is not a key. The city belongs in a customers table."
+  },
+  {
+    "code": "database-29",
+    "area": "DATABASE",
+    "topic": "Indexes",
+    "text": "What is the main benefit of an index?",
+    "options": [
+      "It makes the table smaller",
+      "It finds matching rows faster",
+      "It makes inserts faster",
+      "It creates a backup of the table"
+    ],
+    "answer": "It finds matching rows faster",
+    "explanation": "The database can go straight to the matching rows instead of reading the whole table."
+  },
+  {
+    "code": "database-30",
+    "area": "DATABASE",
+    "topic": "Indexes",
+    "text": "What is the cost of adding many indexes to a table?",
+    "options": [
+      "Slower reads and less storage",
+      "Lost rows after a restart",
+      "Slower writes and more storage",
+      "Fewer columns in the table"
+    ],
+    "answer": "Slower writes and more storage",
+    "explanation": "Each index takes space and must be updated whenever the indexed rows change."
+  },
+  {
+    "code": "database-31",
+    "area": "DATABASE",
+    "topic": "Indexes",
+    "text": "Which type of index does PostgreSQL create by default?",
+    "options": [
+      "Hash",
+      "GIN",
+      "BRIN",
+      "B-tree"
+    ],
+    "answer": "B-tree",
+    "explanation": "CREATE INDEX makes a B-tree unless another type is named. It supports equality, ranges and sorting."
+  },
+  {
+    "code": "database-32",
+    "area": "DATABASE",
+    "topic": "Indexes",
+    "text": "There is a B-tree index on (last_name, first_name). Which condition does it help most?",
+    "options": [
+      "WHERE last_name = 'Rao'",
+      "WHERE first_name = 'Asha'",
+      "WHERE last_name LIKE '%ao'",
+      "WHERE LENGTH(last_name) = 3"
+    ],
+    "answer": "WHERE last_name = 'Rao'",
+    "explanation": "The index is sorted by last_name first, so an exact last name is found quickly."
+  },
+  {
+    "code": "database-33",
+    "area": "DATABASE",
+    "topic": "Indexes",
+    "text": "Which column usually gains the least from a normal index?",
+    "options": [
+      "A unique email column",
+      "A true or false column split about evenly",
+      "An order number column",
+      "A date column used for short periods"
+    ],
+    "answer": "A true or false column split about evenly",
+    "explanation": "Half of the rows match either value, so reading the whole table is usually as fast."
+  },
+  {
+    "code": "database-34",
+    "area": "DATABASE",
+    "topic": "Indexes",
+    "text": "Which command shows how PostgreSQL plans to run a query?",
+    "options": [
+      "DESCRIBE",
+      "VACUUM",
+      "EXPLAIN",
+      "SHOW INDEX"
+    ],
+    "answer": "EXPLAIN",
+    "explanation": "EXPLAIN shows the plan, for example whether an index is used. EXPLAIN ANALYZE also runs the query and shows real times."
+  },
+  {
+    "code": "database-35",
+    "area": "DATABASE",
+    "topic": "Transactions",
+    "text": "What does atomicity mean for a transaction?",
+    "options": [
+      "Its changes are saved in the order of the table names",
+      "It can change only one row",
+      "It runs faster than other transactions",
+      "All of its changes are saved, or none of them"
+    ],
+    "answer": "All of its changes are saved, or none of them",
+    "explanation": "If one step of a bank transfer fails, the whole transfer is undone."
+  },
+  {
+    "code": "database-36",
+    "area": "DATABASE",
+    "topic": "Transactions",
+    "text": "What does durability mean for a transaction?",
+    "options": [
+      "Committed changes survive a crash",
+      "Changes can always be undone later",
+      "The transaction never waits for others",
+      "The data is never deleted"
+    ],
+    "answer": "Committed changes survive a crash",
+    "explanation": "Once the database confirms a commit, the changes are kept even if the server stops right after."
+  },
+  {
+    "code": "database-37",
+    "area": "DATABASE",
+    "topic": "Transactions",
+    "text": "Which command undoes the changes of a transaction that is not committed yet?",
+    "options": [
+      "COMMIT",
+      "ROLLBACK",
+      "REVOKE",
+      "TRUNCATE"
+    ],
+    "answer": "ROLLBACK",
+    "explanation": "ROLLBACK cancels the changes made since the transaction began. COMMIT saves them."
+  },
+  {
+    "code": "database-38",
+    "area": "DATABASE",
+    "topic": "Transactions",
+    "text": "What is a dirty read?",
+    "options": [
+      "Reading a row that contains NULL",
+      "Reading the same row twice and getting the same value",
+      "Reading changes that another transaction has not committed",
+      "Reading a table without an index"
+    ],
+    "answer": "Reading changes that another transaction has not committed",
+    "explanation": "If the other transaction rolls back, the value that was read never really existed."
+  },
+  {
+    "code": "database-39",
+    "area": "DATABASE",
+    "topic": "Transactions",
+    "text": "What is a deadlock?",
+    "options": [
+      "A transaction reads a row that was deleted",
+      "A table is locked by an administrator during maintenance",
+      "A query runs without using an index",
+      "Two transactions each wait for a lock the other holds"
+    ],
+    "answer": "Two transactions each wait for a lock the other holds",
+    "explanation": "Neither can continue, so the database cancels one of them to let the other finish."
+  },
+  {
+    "code": "database-40",
+    "area": "DATABASE",
+    "topic": "Transactions",
+    "text": "Which isolation level is the strictest?",
+    "options": [
+      "Serializable",
+      "Read uncommitted",
+      "Read committed",
+      "Repeatable read"
+    ],
+    "answer": "Serializable",
+    "explanation": "Serializable gives the same result as running the transactions one after another."
+  }
+]
