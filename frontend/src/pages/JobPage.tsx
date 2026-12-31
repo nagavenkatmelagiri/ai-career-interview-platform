@@ -1,4 +1,4 @@
-import { Trash2 } from "lucide-react";
+import { MessagesSquare, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useDeleteJob, useJob, useJobStatus } from "../api/jobs";
@@ -8,7 +8,7 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ProcessingNotice } from "../components/ProcessingNotice";
 import { RequirementsCard } from "../components/RequirementsCard";
 import { useToast } from "../components/toast-context";
-import { Alert, Button, Card, ErrorState, Loading, PageHeader, StatusBadge } from "../components/ui";
+import { Alert, Button, ButtonLink, Card, ErrorState, Loading, PageHeader, StatusBadge } from "../components/ui";
 import { formatDate } from "../utils/format";
 
 export default function JobPage() {
@@ -43,6 +43,12 @@ export default function JobPage() {
         }
       >
         {is_shared && is_open && ready_to_match && <ApplyLink job={{ id: jobId, title }} />}
+        {is_open && ready_to_match && (
+          <ButtonLink color="secondary" to={`/interviews/new?job=${jobId}`}>
+            <MessagesSquare aria-hidden="true" />
+            Practise for this job
+          </ButtonLink>
+        )}
         {!is_shared && (
           <Button color="dangerOutline" onClick={() => setIsConfirming(true)}>
             <Trash2 aria-hidden="true" />

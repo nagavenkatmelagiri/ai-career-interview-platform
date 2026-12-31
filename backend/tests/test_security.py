@@ -160,6 +160,7 @@ OBJECT_REQUESTS = [
         "/api/v1/jobs/{job_id}/status/": ("get",),
         "/api/v1/jobs/{job_id}/match/{resume_id}/": ("get", "post"),
         "/api/v1/admin/jobs/{job_id}/": ("get", "patch", "delete"),
+        "/api/v1/admin/jobs/{job_id}/interview-questions/": ("get", "post"),
         "/api/v1/interviews/{interview_id}/": ("get", "delete"),
         "/api/v1/interviews/{interview_id}/retry/": ("post",),
         "/api/v1/interviews/{interview_id}/finish/": ("post",),
@@ -178,6 +179,7 @@ def test_every_object_address_is_covered():
              for _, path in OBJECT_REQUESTS}
     # Any administrator may read these. test_applications.py checks who else may not.
     known.add("/api/v1/admin/applications/<uuid:application_id>/")
+    known.add("/api/v1/admin/interview-questions/<uuid:question_id>/")  # The same, in test_job_questions.py.
     known.add("/api/v1/admin/questions/<uuid:question_id>/")  # Not personal. test_practice.py checks who may use it.
     assert {path for path in _api_paths() if "<" in path} == known
 

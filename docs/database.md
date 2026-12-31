@@ -13,6 +13,7 @@ PostgreSQL 16 with pgvector, accessed through the Django ORM. The models in `bac
 | `matching_matchanalysis` | Scores and skill gaps for a resume and job |
 | `interviews_interviewsession` | Mock interview and overall scores |
 | `interviews_interviewturn` | One question, answer and its evaluation |
+| `interviews_jobquestion` | An interview question that an administrator wrote for a shared job |
 | `applications_application` | One person's application for a shared job, with the resume and the status |
 | `practice_practicequestion` | Multiple-choice questions of the practice tests |
 | `practice_practicetest` | One person's test: a copy of its questions, the answers and the score |
@@ -65,6 +66,8 @@ Each question is an `interviews_interviewturn` row:
 | `score` | Technical questions only |
 
 The columns for communication, technical depth, audio, duration and `feedback_summary` are not used.
+
+An `interviews_jobquestion` row belongs to a shared job and is erased with it. `points` holds what a good technical answer states, and is empty for a behavioural question. Interviews copy the question into their plan, so no interview refers to this table.
 
 ## Migrations
 

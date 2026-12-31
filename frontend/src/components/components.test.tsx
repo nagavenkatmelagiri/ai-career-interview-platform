@@ -56,11 +56,31 @@ test("the More button of the phone menu leads to the remaining pages", async () 
   await user.click(await screen.findByRole("button", { name: "More" }));
   const menu = screen.getByRole("button", { name: "More" }).closest("nav")!;
   expect(within(menu).getAllByRole("link").map((link) => link.textContent)).toEqual([
-    "Home", "Resumes", "Matches", "Interviews", "Jobs", "Applications", "Skill gaps", "Practice tests", "Profile and settings",
+    "Home", "Resumes", "Jobs", "Interviews", "Applications", "Matches", "Practice tests", "Profile and settings",
   ]);
-  await user.click(within(menu).getByRole("link", { name: "Jobs" }));
-  expect(await screen.findByRole("heading", { name: "Jobs", level: 1 })).toBeVisible();
-  expect(within(menu).queryByRole("link", { name: "Skill gaps" })).not.toBeInTheDocument();
+  await user.click(within(menu).getByRole("link", { name: "Matches" }));
+  expect(await screen.findByRole("heading", { name: "Matches", level: 1 })).toBeVisible();
+  expect(within(menu).queryByRole("link", { name: "Practice tests" })).not.toBeInTheDocument();
+});
+
+test("matches and skill gaps share one place in the menu", async () => {
+  const user = userEvent.setup();
+  mockApi(routes);
+  renderApp("/matches");
+  await user.click(await screen.findByRole("link", { name: "Skill gaps" }));
+  expect(await screen.findByRole("heading", { name: "Skill gaps", level: 1 })).toBeVisible();
+  expect(screen.getByRole("link", { name: "Skill gaps" })).toHaveAttribute("aria-current", "page");
+  expect(screen.getByRole("link", { name: "Match reports" })).toHaveAttribute("href", "/matches");
+});
+
+test("an administrator arrives at the jobs and has a menu of three items", async () => {
+  mockApi({ ...routes, "GET /auth/me": () => ({ data: { ...profile, is_admin: true } }), "GET /admin/jobs/": () => page([]) });
+  renderApp("/dashboard");
+  expect(await screen.findByRole("heading", { name: "Manage jobs", level: 1 })).toBeVisible();
+  for (const menu of screen.getAllByRole("navigation", { name: "Main" })) {
+    expect(within(menu).getAllByRole("link").map((link) => link.textContent)).toEqual(["Manage jobs", "Applicants", "Manage questions"]);
+  }
+  expect(screen.queryByRole("button", { name: "More" })).not.toBeInTheDocument();
 });
 
 test("a toast is announced, waits while it is used and then disappears", () => {

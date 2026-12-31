@@ -2,7 +2,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from ai.interviews.answers import STAR
-from apps.interviews.models import InterviewSession, InterviewStatus, InterviewType
+from apps.interviews.models import InterviewSession, InterviewStatus, InterviewType, JobQuestion
 from apps.interviews.report import build_report
 from apps.interviews.services import DEFAULT_QUESTIONS, MAX_ANSWER_CHARS, MAX_QUESTIONS, MIN_QUESTIONS
 from apps.interviews.state import (
@@ -153,3 +153,29 @@ class InterviewSerializer(InterviewListSerializer):
 
     def _turns(self, session):
         return sorted(session.turns.all(), key=lambda turn: turn.turn_order)
+
+
+class JobQuestionSerializer(serializers.ModelSerializer):
+    """What administrators read and write."""
+
+    topic = serializers.CharField(max_length=60)
+    text = serializers.CharField(max_length=500)
+    points = serializers.ListField(
+        child=serializers.CharField(max_length=200), max_length=5, required=False,
+        help_text="What a good technical answer says: 2 to 5 different points. Empty for a behavioural question.")
+
+    class Meta:
+        model = JobQuestion
+        fields = ["id", "kind", "topic", "text", "points", "created_at"]
+
+    def validate(self, values):
+        def current(name):
+            return values[name] if name in values else getattr(self.instance, name, None)
+
+        if current("kind") == InterviewType.BEHAVIORAL:
+            values["points"] = []  # Stories are checked for their parts, not against points.
+        else:
+            points = current("points") or []
+            if len(points) < 2 or len(set(points)) < len(points):
+                raise serializers.ValidationError({"points": ["Give 2 to 5 different points."]})
+        return values

@@ -9,9 +9,9 @@ import AdminQuestionPage from "./pages/AdminQuestionPage";
 import AdminQuestionsPage from "./pages/AdminQuestionsPage";
 import ApplicationsPage from "./pages/ApplicationsPage";
 import ApplyPage from "./pages/ApplyPage";
-import DashboardPage from "./pages/DashboardPage";
 import GapsPage from "./pages/GapsPage";
 import HistoryPage from "./pages/HistoryPage";
+import HomePage from "./pages/HomePage";
 import InterviewPage from "./pages/InterviewPage";
 import InterviewReportPage from "./pages/InterviewReportPage";
 import InterviewsPage from "./pages/InterviewsPage";
@@ -39,7 +39,7 @@ export function App() {
       </Route>
       <Route element={<RequireLogin />}>
         <Route element={<Layout />}>
-          <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/dashboard" element={<HomePage />} />
           <Route path="/resumes" element={<ResumesPage />} />
           <Route path="/resumes/:resumeId" element={<ResumePage />} />
           <Route path="/jobs" element={<JobsPage />} />

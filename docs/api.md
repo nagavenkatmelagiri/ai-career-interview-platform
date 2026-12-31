@@ -95,6 +95,11 @@ Counters are kept in Redis. Behind a reverse proxy, set `NUM_PROXIES`; otherwise
 | `GET /admin/jobs/{id}/` | Text, requirements and progress of a shared job |
 | `PATCH /admin/jobs/{id}/` | Change, open or close a shared job |
 | `DELETE /admin/jobs/{id}/` | Delete a shared job that nobody has used |
+| `GET /admin/jobs/{id}/interview-questions/` | List your own interview questions for a shared job, oldest first |
+| `POST /admin/jobs/{id}/interview-questions/` | Add an interview question |
+| `GET /admin/interview-questions/{id}/` | Read an interview question |
+| `PATCH /admin/interview-questions/{id}/` | Change an interview question |
+| `DELETE /admin/interview-questions/{id}/` | Delete an interview question |
 | `GET /admin/applications/` | List applicants; `?job={id}` shows one job, best match first, and `?status=` one status |
 | `GET /admin/applications/{id}/` | One applicant with the resume they sent |
 | `PATCH /admin/applications/{id}/` | Change the `status` |
@@ -300,6 +305,8 @@ Every interview endpoint answers with the whole interview. Shortened example aft
 - **Repeating a request is safe.** The same answer sent twice is saved and checked once. The same start sent twice while questions are being written returns the same interview.
 - **Codes:** `empty_answer` and `too_long` (400); `not_found` (404); `no_technical_topics`, `not_ready`, `not_current`, `already_answered`, `interview_finished` and the matching codes above (409). `error` holds `model_unavailable`, `model_failed`, `queue_unavailable`, `stalled` or `internal_error`.
 
+**Your own questions.** `POST /admin/jobs/{id}/interview-questions/` takes `kind` (`TECHNICAL` or `BEHAVIORAL`), `topic`, `text` of up to 500 characters and, for a technical question, 2 to 5 different `points` that a good answer states. A behavioural question has no points. A job can have 20 (`too_many_questions`, 409). New interviews for the job ask them first. Changing or deleting one does not affect interviews that were already started.
+
 `report` appears once the interview is `COMPLETED`:
 
 ```json
@@ -342,7 +349,7 @@ A question for `POST /admin/questions/` has `area`, `topic`, `text`, four differ
 | Deleting | Also erases |
 |---|---|
 | A resume | Its file, skills, comparisons, interviews and applications |
-| A job | Its requirements, comparisons and interviews |
+| A job | Its requirements, comparisons, interviews and interview questions |
 | An interview | Its questions, answers and feedback |
 | The account | Everything above, and its practice tests. Shared jobs stay, because other people use them |
 

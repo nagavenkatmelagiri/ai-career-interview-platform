@@ -1,7 +1,7 @@
 // Takes pictures of every page with invented data. Runs only when SCREENSHOT_DIR is set.
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { addJob, answerQuestion, chooseInAccountMenu, clearRateLimits, compare, newAccount, openAsAdmin, openPage, readJob, register, startInterview, uploadResume } from "./helpers";
+import { addJob, addTechnicalQuestion, answerQuestion, chooseInAccountMenu, clearRateLimits, compare, newAccount, openPage, readJob, register, startInterview, uploadResume } from "./helpers";
 
 const folder = process.env.SCREENSHOT_DIR;
 test.skip(!folder, "Set SCREENSHOT_DIR to take screenshots");
@@ -94,13 +94,19 @@ test("screenshots", async ({ page }) => {
   await capture("6-match-no-score");
 
   for (const [link, name] of [
-    ["Dashboard", "2-dashboard"], ["Resumes", "3-resumes"], ["Jobs", "5-jobs"], ["Skill gaps", "7-skill-gaps"],
+    ["Dashboard", "2-dashboard"], ["Resumes", "3-resumes"], ["Jobs", "5-jobs"],
     ["Matches", "8-matches"], ["Interviews", "12-interviews"],
   ]) {
     await openPage(page, link);
     await capture(name);
   }
-  const boss = await openAsAdmin(page.context().browser()!);
+  await openPage(page, "Matches");
+  await page.getByRole("link", { name: "Skill gaps" }).click();
+  await capture("7-skill-gaps");
+  const boss = await addTechnicalQuestion(
+    page.context().browser()!, "Backend Developer", "Databases", "How would you find out why a database query is slow?",
+    ["EXPLAIN shows the plan that the database uses.", "A missing index can cause a full table scan.", "Fetching fewer rows and columns makes a query faster."]);
+  await capture("15-job-questions", boss);
   await openPage(boss, "Applicants");
   await expect(boss.getByRole("link", { name: "Maya" }).first()).toBeVisible();
   await capture("14-applicants", boss);

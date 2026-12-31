@@ -84,3 +84,16 @@ class InterviewTurn(TimeStampedUUIDModel):
 
     def __str__(self):
         return f"Session {self.session_id} - Turn {self.turn_order}"
+
+class JobQuestion(TimeStampedUUIDModel):
+    """An interview question that an administrator wrote for a shared job. Interviews keep their own copy."""
+
+    job_description = models.ForeignKey(JobDescription, on_delete=models.CASCADE, related_name='interview_questions')
+    kind = models.CharField(
+        max_length=20, choices=[(kind.value, kind.label) for kind in (InterviewType.TECHNICAL, InterviewType.BEHAVIORAL)])
+    topic = models.CharField(max_length=60)
+    text = models.TextField()
+    points = models.JSONField(default=list, blank=True)  # What a good technical answer says. Empty for a behavioural one.
+
+    def __str__(self):
+        return f"{self.kind}: {self.text[:60]}"

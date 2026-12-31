@@ -33,6 +33,7 @@ export function newAccount(name: string): Account {
 export async function openPage(page: Page, name: string) {
   const menu = page.getByRole("navigation", { name: "Main" });
   const link = menu.getByRole("link", { name, exact: true });
+  await menu.getByRole("link").first().waitFor(); // The menu appears once the kind of account is known.
   if (!(await link.isVisible())) await menu.getByRole("button", { name: "More" }).click(); // On a phone.
   await link.click();
 }
@@ -55,7 +56,7 @@ export async function logIn(page: Page, account: Account) {
   await page.getByLabel("Email").fill(account.email);
   await page.getByLabel("Password").fill(account.password);
   await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page.getByRole("heading", { name: /^Welcome back/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^(Welcome back|Manage jobs$)/ })).toBeVisible();
 }
 
 export async function uploadResume(page: Page) {
@@ -105,6 +106,19 @@ export async function addJob(page: Page, title: string, company: string, text: s
   await openPage(page, "Jobs");
   await page.getByRole("link", { name: title }).first().click(); // The newest is first.
   await expect(page.getByRole("heading", { name: "What this job asks for" })).toBeVisible();
+}
+
+/** An administrator adds an interview question to the newest job with this title. */
+export async function addTechnicalQuestion(browser: Browser, jobTitle: string, topic: string, text: string, points: string[]): Promise<Page> {
+  const boss = await openAsAdmin(browser);
+  await boss.getByRole("link", { name: jobTitle }).first().click();
+  await boss.getByRole("button", { name: "Add a question" }).click();
+  await boss.getByLabel("Topic").fill(topic);
+  await boss.getByLabel("Question", { exact: true }).fill(text);
+  await boss.getByLabel("What a good answer says").fill(points.join("\n"));
+  await boss.getByRole("button", { name: "Add question", exact: true }).click();
+  await expect(boss.getByRole("heading", { name: text })).toBeVisible();
+  return boss;
 }
 
 /** Start an interview for the newest resume and job, and wait for the model to write the questions. */

@@ -4,6 +4,7 @@ import { useNavigate, useParams } from "react-router";
 import { useAdminJob, useDeleteAdminJob, useUpdateAdminJob } from "../api/adminJobs";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { JobForm } from "../components/JobForm";
+import { JobQuestions } from "../components/JobQuestions";
 import { ProcessingNotice } from "../components/ProcessingNotice";
 import { RequirementsCard } from "../components/RequirementsCard";
 import { useToast } from "../components/toast-context";
@@ -79,6 +80,7 @@ export default function AdminJobPage() {
             </div>
           )}
         </div>
+        <JobQuestions key={jobId} jobId={jobId} />
       </div>
 
       {isConfirming && (
@@ -95,7 +97,7 @@ export default function AdminJobPage() {
           }
         >
           <p>
-            The job will be <strong>erased permanently</strong>. This cannot be undone. A job that people have already
+            The job and its interview questions will be <strong>erased permanently</strong>. This cannot be undone. A job that people have already
             used cannot be deleted; close it instead.
           </p>
         </ConfirmDialog>

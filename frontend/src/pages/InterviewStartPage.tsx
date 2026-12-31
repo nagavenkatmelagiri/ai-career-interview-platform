@@ -28,7 +28,7 @@ export default function InterviewStartPage() {
 
   return (
     <>
-      <PageHeader title="New interview" intro="Practise for one job with questions about your own resume." back={{ to: "/interviews", label: "All interviews" }} />
+      <PageHeader title="New interview" intro="Practise for one job. Questions that the administrator added for it come first; the others are about your resume and the job." back={{ to: "/interviews", label: "All interviews" }} />
       <div className="grid items-start gap-5 lg:grid-cols-12">
         <Card className="lg:col-span-7">
           <PairForm

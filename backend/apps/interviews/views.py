@@ -1,14 +1,21 @@
 from django.db.models import Count, Q
+from django.http import Http404
+from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import generics, status
+from rest_framework.parsers import JSONParser
+from rest_framework.permissions import IsAdminUser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.interviews.models import InterviewSession
+from apps.interviews.models import InterviewSession, JobQuestion
 from apps.interviews.serializers import (
-    AnswerSerializer, InterviewCreateSerializer, InterviewListSerializer, InterviewSerializer)
+    AnswerSerializer, InterviewCreateSerializer, InterviewListSerializer, InterviewSerializer, JobQuestionSerializer)
 from apps.interviews.services import (
-    InterviewError, finish_interview, own_interviews, retry_check, retry_questions, start_interview, submit_answer)
+    InterviewError, add_job_question, finish_interview, own_interviews, retry_check, retry_questions, start_interview,
+    submit_answer)
+from apps.jobs.models import JobDescription
+from apps.jobs.services import shared_jobs
 from core.api import ApiError, ErrorSerializer, ThrottledPostMixin
 
 _BAD_INPUT = {"bad_type", "bad_count", "too_long", "empty_answer"}
@@ -129,3 +136,52 @@ class InterviewFinishView(APIView):
         request=None, responses={200: InterviewSerializer, **_ERRORS})
     def post(self, request, interview_id):
         return _respond(request.user, finish_interview, interview_id)
+
+
+# --- Administrators -----------------------------------------------------------
+
+
+# Questions exist only for shared jobs, so no private job of a user can be reached here.
+class JobQuestionsMixin:
+    permission_classes = [IsAdminUser]
+    parser_classes = [JSONParser]  # A form cannot send an empty list.
+    serializer_class = JobQuestionSerializer
+    queryset = JobQuestion.objects.order_by("created_at", "pk")
+
+
+@extend_schema(tags=["admin"])
+@extend_schema_view(get=extend_schema(summary="List your own interview questions for a shared job, oldest first"))
+class JobQuestionListView(JobQuestionsMixin, generics.ListAPIView):
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return JobQuestion.objects.none()
+        return self.queryset.filter(job_description=get_object_or_404(shared_jobs(), pk=self.kwargs["job_id"]))
+
+    @extend_schema(
+        summary="Add an interview question to a shared job",
+        description="New practice interviews for this job ask these questions first, word for word.",
+        responses={201: JobQuestionSerializer, 400: ErrorSerializer, **_ERRORS})
+    def post(self, request, job_id):
+        self.get_queryset()  # An unknown job is 404, whatever was sent.
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            question = add_job_question(job_id, **serializer.validated_data)
+        except JobDescription.DoesNotExist as exc:
+            raise Http404 from exc
+        except InterviewError as exc:
+            raise ApiError(exc.code, exc.message, status.HTTP_409_CONFLICT) from exc
+        return Response(self.get_serializer(question).data, status=status.HTTP_201_CREATED)
+
+
+@extend_schema(tags=["admin"])
+@extend_schema_view(
+    get=extend_schema(summary="Read an interview question"),
+    patch=extend_schema(
+        summary="Change an interview question",
+        description="Send only what changes. Interviews that were already started keep the old question."),
+    delete=extend_schema(
+        summary="Delete an interview question", description="Interviews that were already started keep it."))
+class JobQuestionDetailView(JobQuestionsMixin, generics.RetrieveUpdateDestroyAPIView):
+    lookup_url_kwarg = "question_id"
+    http_method_names = ["get", "patch", "delete", "head", "options"]

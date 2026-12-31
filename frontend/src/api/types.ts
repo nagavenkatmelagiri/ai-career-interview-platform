@@ -358,6 +358,19 @@ export interface NewQuestion {
   explanation: string;
 }
 
+/** An interview question that an administrator wrote for a job. */
+export interface NewJobQuestion {
+  kind: "TECHNICAL" | "BEHAVIORAL";
+  topic: string;
+  text: string;
+  points: string[]; // Empty for a behavioural question.
+}
+
+export interface JobQuestion extends NewJobQuestion {
+  id: string;
+  created_at: string;
+}
+
 /** What an administrator sees. */
 export interface PracticeQuestion extends NewQuestion {
   id: string;

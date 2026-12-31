@@ -108,7 +108,7 @@ def test_everything_except_auth_needs_a_login():
         for method in ("get", "post", "delete", "options"):
             assert getattr(APIClient(), method)(path).status_code == 401, (method, path)
         checked += 1
-    assert checked == 27
+    assert checked == 29
 
 
 def test_another_users_objects_do_not_exist(users, api, other_api):

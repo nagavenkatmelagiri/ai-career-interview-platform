@@ -54,9 +54,15 @@ def choose_technical(topics: list[Topic], count: int, rng: random.Random) -> lis
     return chosen
 
 
-def choose_behavioural(job_skills: list[str], count: int, rng: random.Random) -> list[tuple[str, str]]:
-    """Return (topic, question) pairs, starting with the soft skills the job names."""
-    asked = [name for name in job_skills if name in BEHAVIOURAL]
-    others = [name for name in BEHAVIOURAL if name not in asked]
+def choose_behavioural(
+    job_skills: list[str], count: int, rng: random.Random, covered: frozenset[str] = frozenset()
+) -> list[tuple[str, str]]:
+    """Return (topic, question) pairs, starting with the soft skills the job names.
+
+    `covered` holds topics in lower case that are already asked about.
+    """
+    free = [name for name in BEHAVIOURAL if name.lower() not in covered]
+    asked = [name for name in job_skills if name in free]
+    others = [name for name in free if name not in asked]
     names = rng.sample(asked, len(asked)) + rng.sample(others, len(others))
     return [(name, BEHAVIOURAL[name]) for name in names[:count]]

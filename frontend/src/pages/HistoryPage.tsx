@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useMatches } from "../api/matches";
 import type { MatchListItem } from "../api/types";
 import { CompareForm } from "../components/CompareForm";
+import { MatchTabs } from "../components/MatchTabs";
 import { Meter } from "../components/Meter";
 import { Score } from "../components/Score";
 import { Card, EmptyState, ErrorState, LinkRow, Loading, PageHeader, Pagination } from "../components/ui";
@@ -17,6 +18,7 @@ export default function HistoryPage() {
   return (
     <>
       <PageHeader title="Matches" intro="Your latest comparison of each resume and job, newest first." />
+      <MatchTabs />
       <div className="grid items-start gap-5 lg:grid-cols-12">
         <Card title="New comparison" className="lg:col-span-4">
           <CompareForm />
