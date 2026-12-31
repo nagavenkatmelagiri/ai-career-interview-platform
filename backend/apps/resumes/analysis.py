@@ -3,11 +3,12 @@ import logging
 import re
 
 from django.db import transaction
-from django.utils import timezone
 
 from ai.embeddings.documents import embed_document
+from ai.parsing.errors import ResumeParseError
 from ai.skills.matcher import SKILLS_SECTION, SkillMatch
 from apps.resumes.models import ParsingStatus, Resume, ResumeSkill
+from apps.resumes.services import ANALYSIS_ERROR, record_analysis_error
 from apps.skills.matching import build_matcher
 
 logger = logging.getLogger(__name__)
@@ -23,8 +24,21 @@ def analyze_resume(resume_id) -> None:
     """Save the skills and embedding of a parsed resume. Safe to run more than once.
 
     Existing ResumeSkill rows are never changed, so edits and removals (is_deleted) by a
-    person are kept. Skills are saved first and survive an embedding failure.
+    person are kept. Skills are saved first and survive an embedding failure. A failure is
+    saved for the user to see, then raised.
     """
+    try:
+        _analyze(resume_id)
+    except ResumeParseError as exc:
+        record_analysis_error(resume_id, exc.code, exc.message)
+        raise
+    except Exception:
+        record_analysis_error(
+            resume_id, "analysis_failed", "Your resume was read, but finding its skills failed. Please try again.")
+        raise
+
+
+def _analyze(resume_id) -> None:
     resume = Resume.objects.filter(pk=resume_id).first()
     if resume is None or resume.status != ParsingStatus.COMPLETED or resume.is_deleted:
         logger.info("Skipped analysis of resume %s: not parsed or deleted", resume_id)
@@ -46,7 +60,15 @@ def analyze_resume(resume_id) -> None:
         )
 
     embedding = embed_document("\n".join(sections.values()))
-    Resume.objects.filter(pk=resume_id).update(embedding=embedding, updated_at=timezone.now())
+    if embedding is None:  # Without one the resume can never be matched.
+        raise ResumeParseError("too_little_text", "The resume has too little text to find skills in. Upload a fuller one.")
+    with transaction.atomic():
+        resume = Resume.objects.select_for_update().filter(pk=resume_id).first()
+        if resume is None:
+            return
+        (resume.parsed_json or {}).pop(ANALYSIS_ERROR, None)
+        resume.embedding = embedding
+        resume.save(update_fields=["embedding", "parsed_json", "updated_at"])
 
 
 def _useful_sections(parsed: dict) -> dict[str, str]:

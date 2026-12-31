@@ -7,7 +7,7 @@ JSON API built with Django REST Framework. The full schema is at `/api/schema/` 
 - **Base URL:** `/api/v1`
 - **Login:** every endpoint needs `Authorization: Bearer <access token>`, except register, token and refresh. The schema and docs pages are also public, but off in production.
 - **Content type:** `application/json`; resume uploads use `multipart/form-data`.
-- **Background work:** uploads and jobs return at once. Poll the `status/` endpoint every second or two until `ready_to_match` is `true` or `status` is `FAILED`. Work that is still unfinished after 15 minutes is reported as failed (`stalled`). Interviews are polled at their own address.
+- **Background work:** uploads and jobs return at once. Poll the `status/` endpoint every second or two until `ready_to_match` is `true` or `status` is `FAILED`. Every failure ends in `FAILED`: at any step, `error` says why, and work that is still unfinished 15 minutes after its last step is reported as `stalled`. A resume can be [tried again](#resumes). Interviews are polled at their own address.
 - **Lists** are newest first: `{"count", "next", "previous", "results"}`, 20 per page. Use `?page=` and `?page_size=` (up to 100).
 - **Someone else's object** returns 404, the same as one that does not exist.
 
@@ -41,7 +41,7 @@ Set in `DEFAULT_THROTTLE_RATES` in `config/settings.py`. Only POST counts, so po
 | Wrong passwords | 20 per hour per account, from any address |
 | Password changes | 10 per hour per user |
 | Account deletion | 5 per hour per user |
-| Resume uploads | 20 per hour per user |
+| Resume uploads and retries, together | 20 per hour per user |
 | Job submissions | 30 per hour per user |
 | Starting an interview, or retrying its questions | 10 per hour per user |
 | Interview answers and repeated checks | 60 per hour per user |
@@ -63,6 +63,7 @@ Counters are kept in Redis. Behind a reverse proxy, set `NUM_PROXIES`; otherwise
 | `POST /resumes/` | Upload a resume |
 | `GET /resumes/{id}/` | Parsed data and skills |
 | `GET /resumes/{id}/status/` | Processing progress |
+| `POST /resumes/{id}/retry/` | Repeat the step that failed |
 | `DELETE /resumes/{id}/` | Delete a resume |
 | `GET /jobs/` | List jobs |
 | `POST /jobs/` | Submit a job description |
@@ -113,15 +114,28 @@ Names are optional and other fields are ignored. Emails are stored in lower case
 
 ```json
 {
-  "id": "7f6fd0fb-…", "status": "PENDING", "error": null, "ready_to_match": false,
+  "id": "7f6fd0fb-…", "status": "PENDING", "error": null, "ready_to_match": false, "can_retry": false,
   "file_name": "resume.pdf", "mime_type": "application/pdf", "file_size_bytes": 54283,
   "created_at": "2026-12-23T08:10:23.028914Z"
 }
 ```
 
-`GET /resumes/{id}/status/` returns the first four fields. `status` is `PENDING`, `PROCESSING`, `COMPLETED` or `FAILED`. `COMPLETED` means the text was read; `ready_to_match` turns true shortly after, once skills are found. After a failure, `error` holds a `code` and `message`.
+`GET /resumes/{id}/status/` returns the first five fields. `status` is `PENDING`, `PROCESSING`, `COMPLETED` or `FAILED`. `COMPLETED` with `ready_to_match` `false` means that the text was read and skills are still being found. Then either `ready_to_match` turns true, or `status` turns `FAILED`.
 
-`GET /resumes/{id}/` adds `parsed_data` (contact, experience, education and more; `null` until complete) and `skills`:
+After a failure, `error` holds a `code` and `message`, and `can_retry` says whether trying again may help:
+
+| `error.code` | Meaning | `can_retry` |
+|---|---|---|
+| `queue_unavailable` | The work could not be queued | `true` |
+| `internal_error` | Something went wrong while reading the file | `true` |
+| `analysis_failed` | The text was read, but finding skills failed | `true` |
+| `stalled` | Nothing happened for 15 minutes | `true` |
+| `too_little_text` | The text was read, but there is nothing to find skills in | `false` |
+| Any other, such as `password_protected` or `no_text` | The file cannot be used | `false` |
+
+`POST /resumes/{id}/retry/` takes no body, repeats only the step that failed and returns the same five fields. It does nothing unless `status` is `FAILED`, so sending it twice is harmless. When `can_retry` is `false` it returns 409 `cannot_retry`.
+
+`GET /resumes/{id}/` adds `parsed_data` (contact, experience, education and more; `null` until the text is read, and kept if only finding skills failed) and `skills`:
 
 ```json
 {"skill": "Docker", "category": "DEVOPS_TOOL", "source": "Deployed with Docker on AWS", "years_of_experience": null, "proficiency_level": null}

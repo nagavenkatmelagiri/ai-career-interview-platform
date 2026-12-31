@@ -33,6 +33,7 @@ export interface Processing {
   status: ProcessingStatus;
   error: { code: string; message: string } | null;
   ready_to_match: boolean;
+  can_retry?: boolean; // Resumes only.
 }
 
 export interface Resume extends Processing {

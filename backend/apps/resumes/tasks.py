@@ -16,8 +16,8 @@ def parse_resume_task(resume_id: str) -> None:
 
 @shared_task(name="resumes.analyze", ignore_result=True)
 def analyze_resume_task(resume_id: str) -> None:
-    # The resume stays COMPLETED on failure: its text was parsed and is still usable.
-    # `manage.py analyze_resumes` retries resumes that are missing an embedding.
+    # analyze_resume() saves the reason of a failure for the user, who can then retry.
+    # `manage.py analyze_resumes` retries every resume that is missing an embedding.
     try:
         analyze_resume(resume_id)
     except Exception:

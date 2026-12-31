@@ -8,7 +8,7 @@ from ai.parsing.errors import ResumeParseError
 from apps.resumes.models import Resume
 from apps.resumes.serializers import (
     ResumeDetailSerializer, ResumeListSerializer, ResumeStatusSerializer, ResumeUploadSerializer)
-from apps.resumes.services import create_resume
+from apps.resumes.services import create_resume, retry_resume
 from core.api import ApiError, ErrorSerializer, ThrottledPostMixin
 from core.deletion import erase_resume
 
@@ -68,3 +68,21 @@ class ResumeDetailView(OwnResumesMixin, generics.RetrieveDestroyAPIView):
 @extend_schema_view(get=extend_schema(summary="Check processing progress"))
 class ResumeStatusView(OwnResumesMixin, generics.RetrieveAPIView):
     serializer_class = ResumeStatusSerializer
+
+
+@extend_schema(tags=["resumes"])
+class ResumeRetryView(ThrottledPostMixin, OwnResumesMixin, generics.GenericAPIView):
+    serializer_class = ResumeStatusSerializer
+    throttle_scope = "resume_upload"
+
+    @extend_schema(
+        summary="Try processing again",
+        description="Repeats the step that failed. Does nothing unless `status` is `FAILED`.",
+        request=None, responses={200: ResumeStatusSerializer, 404: ErrorSerializer, 409: ErrorSerializer})
+    def post(self, request, resume_id):
+        self.get_object()  # 404 for someone else's resume.
+        try:
+            retry_resume(resume_id)
+        except ResumeParseError as exc:
+            raise ApiError(exc.code, exc.message, status.HTTP_409_CONFLICT) from exc
+        return Response(self.get_serializer(self.get_object()).data)  # Read again: queueing may have failed.

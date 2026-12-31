@@ -2,7 +2,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.resumes.models import ParsingStatus, Resume, ResumeSkill
-from core.api import stalled_error
+from apps.resumes.services import ANALYSIS_ERROR, can_retry, resume_error
 
 
 class ProcessingErrorSerializer(serializers.Serializer):
@@ -19,16 +19,18 @@ class ResumeStatusSerializer(serializers.ModelSerializer):
     error = serializers.SerializerMethodField(help_text="Why processing failed, otherwise null.")
     ready_to_match = serializers.BooleanField(
         source="is_analyzed", help_text="True once skills are found and the resume can be compared with a job.")
+    can_retry = serializers.SerializerMethodField(help_text="True when it failed and trying again may help.")
 
     class Meta:
         model = Resume
-        fields = ["id", "status", "error", "ready_to_match"]
+        fields = ["id", "status", "error", "ready_to_match", "can_retry"]
 
     @extend_schema_field(ProcessingErrorSerializer(allow_null=True))
     def get_error(self, resume):
-        if resume.status == ParsingStatus.FAILED:
-            return (resume.parsed_json or {}).get("error")
-        return None if resume.status == ParsingStatus.COMPLETED else stalled_error(resume.updated_at)
+        return resume_error(resume, resume.is_analyzed)
+
+    def get_can_retry(self, resume) -> bool:
+        return can_retry(self.get_error(resume))
 
     @extend_schema_field(serializers.ChoiceField(choices=ParsingStatus.choices))
     def get_status(self, resume):
@@ -59,7 +61,9 @@ class ResumeDetailSerializer(ResumeListSerializer):
 
     @extend_schema_field(serializers.DictField(allow_null=True))
     def get_parsed_data(self, resume):
-        return resume.parsed_json if resume.status == ParsingStatus.COMPLETED else None
+        if resume.status != ParsingStatus.COMPLETED or resume.parsed_json is None:
+            return None
+        return {key: value for key, value in resume.parsed_json.items() if key != ANALYSIS_ERROR}
 
     @extend_schema_field(ResumeSkillSerializer(many=True))
     def get_skills(self, resume):
