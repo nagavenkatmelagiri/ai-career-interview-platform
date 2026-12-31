@@ -4,7 +4,18 @@ import { listStaleTime, pollInterval } from "../api/polling";
 import { job, listGap, match } from "../test/data";
 import { formatFileSize, formatMonths, formatPoints } from "./format";
 import { latestPerJob, summarizeGaps } from "./gaps";
+import { average, bestMatch, countByCategory } from "./summary";
 import { checkEmail, checkJobText, checkNewPassword, checkResumeFile, MAX_FILE_BYTES } from "./validation";
+
+test("averages and the best match ignore missing scores", () => {
+  expect(average([])).toBeNull();
+  expect(average([null, null])).toBeNull();
+  expect(average([null, 0, 50])).toBe(25);
+  expect(average([72.67, 10, 10])).toBe(30.89);
+  expect(bestMatch([match("1", { overall_score: null })])).toBeNull();
+  expect(bestMatch([match("1", { overall_score: null }), match("2", { overall_score: 0 }), match("3", { overall_score: 9 })])?.analysis_id).toBe("3");
+  expect(countByCategory([{ category: "A" }, { category: "B" }, { category: "B" }])).toEqual([["B", 2], ["A", 1]]);
+});
 
 describe("validation mirrors the backend", () => {
   const file = (name: string, size: number) => Object.defineProperty(new File([], name), "size", { value: size });

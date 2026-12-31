@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import { getAccessToken, getRefreshToken } from "../auth/session";
 import { mockApi, page, type Reply } from "../test/api";
-import { job, jobDetail, listGap, match, report, resume, resumeDetail } from "../test/data";
+import { interview, job, jobDetail, listGap, match, report, resume, resumeDetail } from "../test/data";
 import { renderApp } from "../test/render";
 
 const profile = {
@@ -35,11 +35,35 @@ async function fillLogin(user = userEvent.setup()) {
 
 // --- Accounts ---------------------------------------------------------------
 
+test("a visitor sees the start page, where every example is labelled and no server is asked", () => {
+  const calls = mockApi({});
+  renderApp("/", { loggedIn: false });
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Know why you match a job before you apply");
+  expect(screen.getByText(/^Invented example: this person, resume, job and score are not real$/)).toBeVisible();
+  for (const card of screen.getAllByRole("article")) expect(within(card).getByText("Invented example")).toBeVisible();
+  expect(screen.getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/login");
+  for (const link of screen.getAllByRole("link", { name: "Check your resume" })) expect(link).toHaveAttribute("href", "/register");
+  // Every link inside the page has a place to go to.
+  for (const link of document.querySelectorAll<HTMLAnchorElement>("a[href^='#']")) {
+    expect(document.querySelector(link.getAttribute("href")!)).not.toBeNull();
+  }
+  // Where the AI model runs depends on the hosting, so the page makes no promise about it.
+  expect(document.body).not.toHaveTextContent(/same server|local AI|not sent|under a minute/i);
+  expect(calls).toEqual([]);
+});
+
+test("a logged-in person goes from the start page to the dashboard", async () => {
+  mockApi(lists);
+  renderApp("/");
+  expect(await screen.findByRole("heading", { name: "Welcome back, Asha" })).toBeVisible();
+  expect(screen.queryByText(/Invented example/)).not.toBeInTheDocument();
+});
+
 test("login checks the fields, shows the server's answer and opens the dashboard", async () => {
   const user = userEvent.setup();
   let reply: Reply = { status: 401, data: { detail: "The email or password is incorrect.", code: "invalid_credentials" } };
   const calls = mockApi({ ...lists, "POST /auth/token": () => reply });
-  renderApp("/", { loggedIn: false });
+  renderApp("/dashboard", { loggedIn: false });
 
   await user.click(await screen.findByRole("button", { name: "Log in" }));
   expect(screen.getByText("Enter your email address.")).toBeVisible();
@@ -51,8 +75,8 @@ test("login checks the fields, shows the server's answer and opens the dashboard
 
   reply = { data: { access: "access-1", refresh: "refresh-1" } };
   await user.click(screen.getByRole("button", { name: "Log in" }));
-  expect(await screen.findByRole("heading", { name: "Dashboard" })).toBeVisible();
-  expect(await screen.findByText("Welcome back, Asha.")).toBeVisible();
+  expect(await screen.findByRole("heading", { name: /^Welcome back/ })).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "Welcome back, Asha" })).toBeVisible();
 });
 
 test("registration shows the server's field errors, then logs in", async () => {
@@ -74,7 +98,7 @@ test("registration shows the server's field errors, then logs in", async () => {
 
   reply = { status: 201, data: profile };
   await user.click(screen.getByRole("button", { name: "Create account" }));
-  expect(await screen.findByRole("heading", { name: "Dashboard" })).toBeVisible();
+  expect(await screen.findByRole("heading", { name: /^Welcome back/ })).toBeVisible();
 });
 
 test("an expired session asks for a login and returns to the same page", async () => {
@@ -94,13 +118,26 @@ test("an expired session asks for a login and returns to the same page", async (
 
 test("logging out forgets the tokens and all loaded data", async () => {
   mockApi(lists);
-  const { queryClient } = renderApp("/");
-  await screen.findByText("Welcome back, Asha.");
+  const { queryClient } = renderApp("/dashboard");
+  await screen.findByRole("heading", { name: "Welcome back, Asha" });
+  await userEvent.click(screen.getByRole("button", { name: /Account and settings/ }));
   await userEvent.click(screen.getByRole("button", { name: "Log out" }));
   expect(await screen.findByRole("heading", { name: "Log in" })).toBeVisible();
   expect(screen.queryByText(/session has ended/)).not.toBeInTheDocument();
   expect([getAccessToken(), getRefreshToken()]).toEqual([null, null]);
   expect(queryClient.getQueryCache().getAll()).toEqual([]);
+});
+
+test("the theme chosen in the settings is applied and remembered", async () => {
+  const user = userEvent.setup();
+  mockApi(lists);
+  renderApp("/profile");
+  expect(await screen.findByRole("radio", { name: "Light" })).toBeChecked();
+  await user.click(screen.getByRole("radio", { name: "Dark" }));
+  expect(document.documentElement).toHaveAttribute("data-theme", "dark");
+  expect(localStorage.getItem("theme")).toBe("dark");
+  await user.click(screen.getByRole("radio", { name: "Light" }));
+  expect(document.documentElement).not.toHaveAttribute("data-theme");
 });
 
 test("the profile can be saved and the password changed", async () => {
@@ -140,23 +177,72 @@ test("the profile can be saved and the password changed", async () => {
 
 // --- Dashboard --------------------------------------------------------------
 
-test("the dashboard shows empty states, and one failed list does not hide the others", async () => {
-  mockApi({
-    ...lists, "GET /resumes/": () => page([]), "GET /jobs/": () => ({ status: 500 }),
-  });
-  renderApp("/");
+test("a new person sees the first steps, and one failed list does not hide the other cards", async () => {
+  mockApi({ ...lists, "GET /jobs/": () => page([]), "GET /interviews/": () => ({ status: 500 }), ...resumeRoutes });
+  renderApp("/dashboard");
+  const start = (await screen.findByRole("heading", { name: "Three steps to your first score" })).closest("section")!;
+  expect(within(start).getByRole("heading", { name: "Upload your resume, done" })).toBeVisible();
+  expect(within(start).getAllByRole("link").map((link) => link.textContent)).toEqual(["Add a job post"]); // Only the current step.
+  expect(screen.getByText("No matches yet")).toBeVisible();
+  expect(screen.getByText("No gaps to show yet")).toBeVisible();
+  expect(screen.queryByText(/out of 100/)).not.toBeInTheDocument();
+  const interviews = screen.getByRole("heading", { name: "Recent interviews" }).closest("section")!;
+  expect(await within(interviews).findByRole("alert")).toHaveTextContent("The server could not complete the request");
+});
+
+test("without any data every card says what is missing", async () => {
+  mockApi({ ...lists, "GET /resumes/": () => page([]), "GET /jobs/": () => page([]) });
+  renderApp("/dashboard");
   expect(await screen.findByText("No matches yet")).toBeVisible();
   expect(await screen.findByText("No resumes yet")).toBeVisible();
-  expect((await screen.findAllByRole("alert"))[0]).toHaveTextContent("The server could not complete the request");
+  expect(await screen.findByText("No interviews yet")).toBeVisible();
+  const start = (await screen.findByRole("heading", { name: "Three steps to your first score" })).closest("section")!;
+  expect(within(start).getByRole("link", { name: "Upload a resume" })).toHaveAttribute("href", "/resumes");
+});
+
+test("the dashboard figures use the latest comparison of each job and leave missing scores out", async () => {
+  const items = [
+    match("new", { job_id: "j1", job_title: "Kite Developer", overall_score: 80.5, gaps: [listGap(["Docker"], true)] }),
+    match("old", { job_id: "j1", job_title: "Kite Developer", overall_score: 10 }),
+    match("b", { job_id: "j2", job_title: "Kite Tester", overall_score: 40, gaps: [listGap(["Docker"], true), listGap(["React"], false)] }),
+    match("c", { job_id: "j3", job_title: "Kite Seller", overall_score: null }),
+  ];
+  mockApi({
+    ...lists, ...resumeRoutes,
+    "GET /matches/": () => page(items),
+    "GET /interviews/": () => page([
+      interview({ id: "i1", status: "COMPLETED", technical_score: 70 }),
+      interview({ id: "i2", status: "COMPLETED", technical_score: 81 }),
+      interview({ id: "i3", status: "COMPLETED", technical_score: null, interview_type: "BEHAVIORAL" }),
+      interview({ id: "i4", status: "IN_PROGRESS", answered_count: 1 }),
+    ]),
+  });
+  renderApp("/dashboard");
+  const standing = await screen.findByRole("region", { name: "Where you stand" });
+  expect(standing).toHaveTextContent("You match 2 jobs at 60.25 out of 100 on average"); // (80.5 + 40) / 2
+  expect(standing).toHaveTextContent("Without a score and left out: 1 job.");
+  await waitFor(() => expect(standing).toHaveTextContent("Skills found in your resume1"));
+  expect(standing).toHaveTextContent("Best match, Kite Developer80.5");
+  expect(standing).toHaveTextContent("Average technical score, 2 interviews75.5"); // The behavioural one has no score.
+
+  expect(screen.getByText("Learn Docker")).toBeVisible();
+  expect(screen.getByText("2 of your 3 compared jobs require it, and it was not found in the resume you compared.")).toBeVisible();
+  const gaps = screen.getByRole("heading", { name: "Skills to learn" }).closest("section")!;
+  expect(within(gaps).getAllByRole("listitem").map((row) => row.textContent)).toEqual([
+    "Docker2 of 3 jobs, required by 2 and preferred by 0", "React1 of 3 jobs, required by 0 and preferred by 1",
+  ]);
+  expect(screen.getByText("1 of 2 questions answered")).toBeVisible();
+  expect(screen.getByRole("link", { name: "Continue" })).toHaveAttribute("href", "/interviews/i4");
 });
 
 test("a match without a score is not shown as zero", async () => {
-  mockApi({ ...lists, "GET /matches/": () => page([match("1", { overall_score: null }), match("2", { overall_score: 0 })]) });
-  renderApp("/");
+  mockApi({ ...lists, ...resumeRoutes, "GET /matches/": () => page([match("1", { overall_score: null }), match("2", { overall_score: 0 })]) });
+  renderApp("/dashboard");
   const row = (name: string) => screen.getByRole("link", { name }).closest("li");
   await screen.findByRole("link", { name: "Job 1" });
   expect(row("Job 1")).toHaveTextContent("Not assessed");
   expect(row("Job 2")).toHaveTextContent("0 / 100");
+  expect(screen.getByRole("heading", { name: "You match Job 2 at 0 out of 100" })).toBeVisible();
 });
 
 // --- Resumes ----------------------------------------------------------------
@@ -271,6 +357,7 @@ test("deleting asks first and says that it is permanent", async () => {
   await user.click(screen.getByRole("button", { name: "Delete" }));
   await user.click(screen.getByRole("button", { name: "Delete resume" }));
   expect(await screen.findByRole("heading", { name: "Resumes" })).toBeVisible();
+  expect(screen.getByText("Resume deleted")).toBeVisible();
   expect(calls).toContain("DELETE /resumes/r1/");
 });
 
@@ -328,19 +415,37 @@ test("the report explains the score, the proof and the gaps in order", async () 
   renderApp("/matches/j1/r1");
   const score = (await screen.findByRole("heading", { name: "Overall score" })).closest("section")!;
   expect(score).toHaveTextContent("72.67 / 100");
+  expect(score).toHaveTextContent("1 of the 4 things this job asks for were found in your resume.");
   expect(score).toHaveTextContent("ExperienceNot assessedNot assessed: no minimum.");
   expect(score).toHaveTextContent("The score covers the other parts only.");
 
-  const matched = screen.getByRole("heading", { name: "Matched skills (1)" }).closest("section")!;
+  const matched = screen.getByRole("heading", { name: "Found in your resume (1)" }).closest("section")!;
   expect(matched).toHaveTextContent("PostgreSQL or MySQL");
-  expect(matched).toHaveTextContent("Met by: MySQL");
-  expect(matched).toHaveTextContent("Used MySQL daily");
+  expect(matched).toHaveTextContent("Met by MySQL");
+  expect(matched).toHaveTextContent("“Used MySQL daily”");
+  expect(matched.querySelector("mark")).toHaveTextContent(/^MySQL$/);
 
-  const gaps = screen.getByRole("heading", { name: "Gaps (3)" }).closest("section")!;
+  const gaps = screen.getByRole("heading", { name: "Learn these, in this order (3)" }).closest("section")!;
   const rows = within(gaps).getAllByRole("listitem").map((row) => row.textContent);
-  expect(rows[0]).toMatch(/^ReactRequired/);
-  expect(rows[1]).toMatch(/^FlaskRequiredYou have something similar: Django/);
-  expect(rows[2]).toMatch(/^DockerPreferred/);
+  expect(rows[0]).toMatch(/^1ReactRequired/);
+  expect(rows[1]).toMatch(/^2FlaskRequiredYou have something similar: Django/);
+  expect(rows[2]).toMatch(/^3DockerPreferred/);
+});
+
+test("a long list of found skills opens on request, and practising keeps the pair", async () => {
+  const user = userEvent.setup();
+  const skills = Array.from({ length: 8 }, (_, index) => ({ ...report.matched_skills[0], skill: `Skill ${index + 1}` }));
+  const other = { ...job, id: "j2", title: "Newer job" };
+  mockApi({
+    ...lists, ...jobRoutes, ...resumeRoutes, "GET /jobs/": () => page([other, job]),
+    "GET /jobs/j1/match/r1/": () => ({ data: { ...report, matched_skills: skills } }),
+  });
+  renderApp("/matches/j1/r1");
+  await user.click(await screen.findByRole("button", { name: "Show 2 more" }));
+  expect(screen.getByText("Skill 8")).toBeVisible();
+  expect(screen.queryByRole("button", { name: /^Show/ })).not.toBeInTheDocument();
+  await user.click(screen.getByRole("link", { name: "Practise for this job" }));
+  expect(await screen.findByLabelText("Job")).toHaveValue("j1"); // Not the newest one.
 });
 
 test("a report without any score says so", async () => {
@@ -353,7 +458,7 @@ test("a report without any score says so", async () => {
   expect(score).not.toHaveTextContent("/ 100");
 });
 
-test("the history explains a missing chart and moves between pages", async () => {
+test("the match list shows scores, never a bar without one, and moves between pages", async () => {
   const user = userEvent.setup();
   const pages: unknown[] = [];
   mockApi({
@@ -364,8 +469,12 @@ test("the history explains a missing chart and moves between pages", async () =>
     },
   });
   renderApp("/matches");
-  expect(await screen.findByText("Not enough scores for a chart")).toBeVisible();
-  expect(screen.getByText(/Left out because they have no score: 1/)).toBeVisible();
+  const row = (name: string) => screen.getByRole("link", { name }).closest("li")!;
+  await screen.findByRole("link", { name: "Job 1" });
+  expect(row("Job 1")).toHaveTextContent("50 / 100");
+  expect(row("Job 1").querySelectorAll(".bg-pine")).toHaveLength(1);
+  expect(row("Job 2")).toHaveTextContent("Not assessed");
+  expect(row("Job 2").querySelectorAll(".bg-pine")).toHaveLength(0);
   expect(screen.getByRole("button", { name: "Previous" })).toBeDisabled();
   await user.click(screen.getByRole("button", { name: "Next" }));
   expect(await screen.findByText("Page 2 of 2")).toBeVisible();

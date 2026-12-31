@@ -1,7 +1,8 @@
+import { CloudUpload, FileText } from "lucide-react";
 import { useRef, useState, type DragEvent } from "react";
 import { useNavigate } from "react-router";
 import { useResumes, useUploadResume } from "../api/resumes";
-import { Alert, Button, Card, EmptyState, ErrorState, Loading, PageHeader, Pagination, StatusBadge, TextLink } from "../components/ui";
+import { Alert, Button, Card, EmptyState, ErrorState, LinkRow, Loading, PageHeader, Pagination, StatusBadge } from "../components/ui";
 import { formatDate, formatFileSize } from "../utils/format";
 import { checkResumeFile } from "../utils/validation";
 
@@ -14,27 +15,21 @@ export default function ResumesPage() {
   return (
     <>
       <PageHeader title="Resumes" intro="Upload a resume to see its skills and compare it with jobs." />
-      <div className="space-y-6">
+      <div className="space-y-5">
         <UploadCard />
         <Card title="Your resumes">
           {resumes.error && <ErrorState error={resumes.error} onRetry={() => void resumes.refetch()} />}
           {resumes.isPending && <Loading />}
-          {resumes.data?.count === 0 && <EmptyState title="No resumes yet">Upload a PDF or DOCX file above.</EmptyState>}
+          {resumes.data?.count === 0 && <EmptyState title="No resumes yet" icon={FileText}>Upload a PDF or DOCX file above.</EmptyState>}
           {resumes.data && resumes.data.count > 0 && (
             <>
-              <ul className="divide-y divide-slate-200">
+              <ul>
                 {resumes.data.results.map((resume) => (
-                  <li key={resume.id} className="flex items-center justify-between gap-4 py-3">
-                    <div className="min-w-0">
-                      <div className="wrap-anywhere">
-                        <TextLink to={`/resumes/${resume.id}`}>{resume.file_name}</TextLink>
-                      </div>
-                      <p className="text-sm text-slate-600">
-                        {formatDate(resume.created_at)}, {formatFileSize(resume.file_size_bytes)}
-                      </p>
-                    </div>
-                    <StatusBadge status={resume.status} ready={resume.ready_to_match} />
-                  </li>
+                  <LinkRow
+                    key={resume.id} to={`/resumes/${resume.id}`} icon={FileText} title={resume.file_name}
+                    detail={`${formatDate(resume.created_at)}, ${formatFileSize(resume.file_size_bytes)}`}
+                    side={<StatusBadge status={resume.status} ready={resume.ready_to_match} />}
+                  />
                 ))}
               </ul>
               <Pagination page={page} pageSize={PAGE_SIZE} count={resumes.data.count} onChange={setPage} />
@@ -69,17 +64,23 @@ function UploadCard() {
 
   const message = problem || upload.error?.message;
   return (
-    <Card title="Upload a resume">
+    <section aria-label="Upload a resume" className="space-y-4">
       <div
         onDragOver={(event) => {
           event.preventDefault();
           setIsDragging(true);
         }}
-        onDragLeave={() => setIsDragging(false)}
+        onDragLeave={(event) => {
+          // Moving over the button or the text inside is not leaving.
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsDragging(false);
+        }}
         onDrop={handleDrop}
-        className={`rounded-lg border-2 border-dashed px-4 py-8 text-center ${isDragging ? "border-indigo-600 bg-indigo-50" : "border-slate-300"}`}
+        className={`flex flex-col items-center rounded-card border-2 border-dashed px-4 py-10 text-center transition-colors ${isDragging ? "border-pine bg-mist" : "border-control bg-surface"}`}
       >
-        <p className="mb-3 text-slate-700">Drop your resume here, or choose a file.</p>
+        <span aria-hidden="true" className={`mb-4 grid size-15 place-items-center rounded-[18px] bg-mist text-pine-strong transition-transform duration-200 ${isDragging ? "-translate-y-1 scale-110" : ""}`}>
+          <CloudUpload className="size-7" strokeWidth={1.75} />
+        </span>
+        <p className="mb-4 font-display text-xl font-semibold">Drop your resume here, or choose a file.</p>
         <input
           ref={input} type="file" accept=".pdf,.docx" aria-label="Resume file" tabIndex={-1} className="sr-only"
           onChange={(event) => {
@@ -90,13 +91,9 @@ function UploadCard() {
         <Button busy={upload.isPending} onClick={() => input.current?.click()}>
           {upload.isPending ? "Uploading" : "Choose a file"}
         </Button>
-        <p className="mt-3 text-sm text-slate-600">PDF or DOCX, up to 5 MB. Scanned pages cannot be read.</p>
+        <p className="mt-4 text-sm text-ink-2">PDF or DOCX, up to 5 MB. Scanned pages cannot be read.</p>
       </div>
-      {message && (
-        <div className="mt-4">
-          <Alert tone="error">{message}</Alert>
-        </div>
-      )}
-    </Card>
+      {message && <Alert tone="error">{message}</Alert>}
+    </section>
   );
 }

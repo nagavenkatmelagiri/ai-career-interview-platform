@@ -1,9 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
-import { addJob, clearRateLimits, compare, logIn, newAccount, openPage, readJob, register, uploadResume } from "./helpers";
+import { addJob, chooseInAccountMenu, clearRateLimits, compare, logIn, newAccount, openPage, readJob, register, uploadResume } from "./helpers";
 
 test.beforeEach(clearRateLimits);
 
-const PAGES = ["Dashboard", "Resumes", "Jobs", "Match history", "Skill gaps", "Interviews", "Profile"];
+const PHONE_PAGES = ["Home", "Resumes", "Jobs", "Matches", "Skill gaps", "Interviews", "Profile and settings"];
 
 /** Collect problems that a person would not notice on the screen. */
 function watchConsole(page: Page): string[] {
@@ -30,7 +30,7 @@ test("from registration to a match report, and nobody else can see it", async ({
 
   await compare(page);
   await expect(page.getByText("72.67").first()).toBeVisible();
-  await expect(page.getByText(/^In your resume: “/).first()).toBeVisible();
+  await expect(page.locator("main mark").first()).toBeVisible();
   const reportUrl = page.url();
 
   // A reload uses the refresh token, which is the only one stored.
@@ -41,13 +41,12 @@ test("from registration to a match report, and nobody else can see it", async ({
 
   await openPage(page, "Skill gaps");
   await expect(page.getByText(/^Based on 1 job/)).toBeVisible();
-  await openPage(page, "Match history");
+  await openPage(page, "Matches");
   await expect(page.getByRole("link", { name: "Backend Developer, Northwind" })).toBeVisible();
 
   // Phone size: nothing may be wider than the screen.
   await page.setViewportSize({ width: 375, height: 812 });
-  for (const name of PAGES) {
-    await page.getByRole("button", { name: "Menu" }).click();
+  for (const name of PHONE_PAGES) {
     await openPage(page, name);
     await expect(page.locator("main [role=status]", { hasText: "Loading" })).toHaveCount(0);
     expect(await isTooWide(page), `${name} is too wide for a phone`).toBe(false);
@@ -55,9 +54,19 @@ test("from registration to a match report, and nobody else can see it", async ({
   await page.setViewportSize({ width: 1024, height: 768 }); // The narrowest size with the full menu.
   expect(await isTooWide(page)).toBe(false);
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.getByRole("button", { name: "Log out" }).click();
+  await chooseInAccountMenu(page, "Dark theme");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark"); // Also proves that theme.js may run.
+  await chooseInAccountMenu(page, "Log out");
   await expect(page.getByRole("heading", { name: "Log in" })).toBeVisible();
   expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  for (const width of [1024, 768, 375]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await isTooWide(page), `The first page is too wide at ${width}`).toBe(false);
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
   expect(problems).toEqual([]);
 
   // The second person uses the same tab, so leftovers would show.
@@ -65,6 +74,7 @@ test("from registration to a match report, and nobody else can see it", async ({
   await register(page, ben, "Ben");
   await expect(page.getByText("No matches yet")).toBeVisible();
   await expect(page.getByText("No resumes yet")).toBeVisible();
+  await openPage(page, "Jobs");
   await expect(page.getByText("No jobs yet")).toBeVisible();
   await page.goto(reportUrl);
   await expect(page.getByRole("alert")).toContainText(/not|no /i);
@@ -74,7 +84,9 @@ test("from registration to a match report, and nobody else can see it", async ({
   const other = await (await browser.newContext()).newPage();
   await other.goto(reportUrl);
   await logIn(other, asha);
-  await expect(other.getByText("72.67")).toBeVisible();
+  await other.goto(reportUrl);
+  await expect(other.getByRole("heading", { name: "Match report" })).toBeVisible();
+  await expect(other.getByText("72.67").first()).toBeVisible();
 });
 
 test("a password change ends other sessions, and deleting is permanent", async ({ page, browser }) => {
@@ -86,7 +98,7 @@ test("a password change ends other sessions, and deleting is permanent", async (
   await other.goto("/login");
   await logIn(other, account);
 
-  await openPage(page, "Profile");
+  await chooseInAccountMenu(page, "Profile and settings");
   const newPassword = `${account.password}-new`;
   await page.getByLabel("Current password").fill(account.password);
   await page.getByLabel("New password", { exact: true }).fill(newPassword);
@@ -94,7 +106,7 @@ test("a password change ends other sessions, and deleting is permanent", async (
   await page.getByRole("button", { name: "Change password" }).click();
   await expect(page.getByText(/Your password is changed/)).toBeVisible();
 
-  await openPage(other, "Profile");
+  await chooseInAccountMenu(other, "Profile and settings");
   await openPage(other, "Resumes");
   await expect(other.getByText("Your session has ended. Please log in again.")).toBeVisible();
 
@@ -111,7 +123,7 @@ test("a password change ends other sessions, and deleting is permanent", async (
   await page.getByRole("button", { name: "Delete job" }).click();
   await expect(page.getByText("No jobs yet")).toBeVisible();
 
-  await openPage(page, "Profile");
+  await chooseInAccountMenu(page, "Profile and settings");
   await page.getByRole("button", { name: "Delete account" }).click();
   await page.getByLabel("Your password").fill(account.password); // The old one.
   await page.getByRole("button", { name: "Delete everything" }).click();
@@ -122,5 +134,5 @@ test("a password change ends other sessions, and deleting is permanent", async (
   await page.getByLabel("Email").fill(account.email);
   await page.getByLabel("Password").fill(newPassword);
   await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText("The email or password is incorrect."); // Not the message about too many logins.
 });

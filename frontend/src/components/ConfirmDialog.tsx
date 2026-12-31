@@ -24,18 +24,18 @@ export function ConfirmDialog({ title, confirmLabel, busy, error, onConfirm, onC
       ref={dialog}
       onClose={onClose}
       aria-labelledby="confirm-title"
-      className="m-auto w-[min(28rem,calc(100%-2rem))] rounded-xl bg-white p-6 shadow-xl backdrop:bg-slate-900/50"
+      className="m-auto w-[min(28rem,calc(100%-2rem))] animate-pop rounded-card border border-line bg-surface p-6 text-ink shadow-float backdrop:bg-black/50"
     >
-      <h2 id="confirm-title" className="text-lg font-semibold text-slate-900">
+      <h2 id="confirm-title" className="font-display text-xl font-semibold">
         {title}
       </h2>
-      <div className="mt-2 mb-5 text-sm text-slate-700">{children}</div>
+      <div className="mt-2 mb-5 text-ink-2">{children}</div>
       {error && (
         <div className="mb-4">
           <Alert tone="error">{error.message}</Alert>
         </div>
       )}
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap justify-end gap-2.5">
         <Button color="secondary" onClick={() => dialog.current?.close()}>
           Cancel
         </Button>

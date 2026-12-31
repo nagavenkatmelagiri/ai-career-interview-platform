@@ -1,6 +1,6 @@
-# CareerMatch: AI career and interview platform
+# CareerAI: AI career and interview platform
 
-Upload a resume, paste a job description, and see how well they fit, which skills are missing, and how you do in a practice interview. The AI models run on your own computer, so resumes are not sent to an AI service.
+Upload a resume, paste a job description, and see how well they fit, which skills are missing, and how you do in a practice interview. In this setup the AI models run on the same computer as the application, through [Ollama](https://ollama.com), so no outside AI service is used.
 
 ![Match report](docs/screenshots/match-report.png)
 
@@ -13,9 +13,11 @@ Upload a resume, paste a job description, and see how well they fit, which skill
 - **Runs practice interviews:** questions based on the resume and job, answers checked point by point, and a report.
 - **Deletes for good:** one item, or the whole account with its files.
 
-| Practice interview | Skill gaps |
+| Dashboard | Practice interview |
 |---|---|
-| ![Interview feedback](docs/screenshots/interview-feedback.png) | ![Skill gaps](docs/screenshots/skill-gaps.png) |
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Interview feedback](docs/screenshots/interview-feedback.png) |
+| **Skill gaps** | **Dark theme** |
+| ![Skill gaps](docs/screenshots/skill-gaps.png) | ![Dashboard in the dark theme](docs/screenshots/dashboard-dark.png) |
 
 The screenshots use invented people and jobs.
 
@@ -53,8 +55,8 @@ Three decisions worth a look:
 - **Backend:** Python 3.13, Django 5.2, Django REST Framework, Celery
 - **Data:** PostgreSQL 16 with pgvector, Redis
 - **AI:** sentence-transformers (all-MiniLM-L6-v2), spaCy, Ollama with Qwen3 8B
-- **Website:** React 19, TypeScript, Vite, Tailwind CSS, TanStack Query, Recharts
-- **Tests:** 604 backend, 64 website and 3 browser tests, plus automatic checks on every pull request
+- **Website:** React 19, TypeScript, Vite, Tailwind CSS, TanStack Query
+- **Tests:** 604 backend, 79 website and 3 browser tests, plus automatic checks on every pull request
 
 ## Run it
 

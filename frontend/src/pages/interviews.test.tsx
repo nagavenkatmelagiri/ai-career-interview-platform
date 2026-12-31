@@ -91,9 +91,11 @@ test("a failed start can be tried again", async () => {
     "POST /interviews/i1/retry/": () => ({ data: interview() }),
   });
   renderApp("/interviews/i1");
-  expect(await screen.findByRole("alert")).toHaveTextContent("The local AI model did not answer.");
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent("The AI model did not answer.");
+  expect(alert).not.toHaveTextContent(/local/); // Where the model runs depends on the hosting.
   await userEvent.click(screen.getByRole("button", { name: "Try again" }));
-  expect(await screen.findByRole("heading", { name: "Question 1 of 2" })).toBeVisible();
+  expect(await screen.findByText("Question 1 of 2")).toBeVisible();
 });
 
 test("an answer is checked, explained and followed by the next question", async () => {
@@ -115,13 +117,26 @@ test("an answer is checked, explained and followed by the next question", async 
   expect(sessionStorage.getItem("answer-draft:i1:1")).toBe("It never changes after creation");
   await user.click(screen.getByRole("button", { name: "Send answer" }));
   expect(await screen.findByText("You covered 1 of 2 expected points")).toBeVisible();
-  expect(screen.getByText("You wrote: “never changes after creation”")).toBeVisible();
+  expect(screen.getByText("never changes after creation").closest("p")).toHaveTextContent("You wrote: “never changes after creation”");
   expect(sent).toEqual([{ answer: "It never changes after creation" }]);
   expect(sessionStorage.getItem("answer-draft:i1:1")).toBeNull();
 
   await user.click(screen.getByRole("button", { name: "Next question" }));
-  expect(screen.getByRole("heading", { name: "What is a list?" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "What is a list?" })).toHaveFocus();
   expect(screen.getByLabelText("Your answer")).toHaveValue("");
+});
+
+test("the question list keeps the topic of the next question hidden", async () => {
+  serve(interview({
+    question_count: 3, answered_count: 1,
+    questions: [checked, question({ number: 2, topic: "Redis", question: "What is a cache?" }), question({ number: 3, topic: "Secret topic" })],
+  }));
+  renderApp("/interviews/i1");
+  const list = await screen.findByRole("complementary", { name: "Questions" });
+  expect(within(list).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+    "PythonTechnical, 1 of 2 points", "RedisTechnical", "Question 3Not asked yet",
+  ]);
+  expect(screen.queryByText(/Secret topic/)).not.toBeInTheDocument();
 });
 
 test("an unsent answer survives a reload and a failed request, but not logging out", async () => {
@@ -135,6 +150,8 @@ test("an unsent answer survives a reload and a failed request, but not logging o
 
   renderApp("/interviews/i1");
   expect(await screen.findByLabelText("Your answer")).toHaveValue("A fixed list");
+  await user.click(screen.getByRole("link", { name: "Back to all interviews" }));
+  await user.click(await screen.findByRole("button", { name: /Account and settings/ }));
   await user.click(screen.getByRole("button", { name: "Log out" }));
   await screen.findByRole("heading", { name: "Log in" });
   expect(Object.keys(sessionStorage)).toEqual([]);
@@ -197,7 +214,7 @@ test("a report without a score never shows zero, and failed checks can be repeat
   expect(score).toHaveTextContent("Not scored");
   expect(score).not.toHaveTextContent("/ 100");
   expect(screen.getByText("You did not answer this question.")).toBeVisible();
-  expect(screen.getByText(/The model did not answer. Your answer is saved./)).toBeVisible();
+  expect(screen.getByText(/The AI model did not answer\..*Your answer is saved\./)).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "Check again" }));
   await waitFor(() => expect(score).toHaveTextContent("50 / 100"));
 });
@@ -217,7 +234,8 @@ test("history and dashboard show scores, progress and unscored interviews", asyn
   expect(row(/Open/)).toHaveTextContent("0 of 2 answered");
   unmount();
   renderApp("/");
-  await screen.findByText("Recent interviews (3)");
+  await screen.findByRole("link", { name: "Stories" });
+  expect(row(/Scored/)).toHaveTextContent("0 / 100");
   expect(row(/Stories/)).toHaveTextContent("Not scored");
 });
 

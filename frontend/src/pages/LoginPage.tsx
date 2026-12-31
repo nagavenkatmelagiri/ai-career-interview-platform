@@ -35,11 +35,11 @@ export default function LoginPage() {
           label="Password" type="password" autoComplete="current-password"
           value={password} onChange={(event) => setPassword(event.target.value)} error={errors.password}
         />
-        <Button type="submit" busy={login.isPending}>
+        <Button type="submit" busy={login.isPending} className="w-full">
           Log in
         </Button>
       </form>
-      <p className="mt-6 text-sm text-slate-600">
+      <p className="mt-6 text-ink-2">
         New here? <TextLink to="/register">Create an account</TextLink>
       </p>
     </AuthLayout>

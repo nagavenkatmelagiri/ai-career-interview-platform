@@ -60,11 +60,11 @@ export default function RegisterPage() {
           label="Password" type="password" autoComplete="new-password"
           hint="At least 8 characters. Avoid common passwords and your own name." {...bind("password")}
         />
-        <Button type="submit" busy={register.isPending}>
+        <Button type="submit" busy={register.isPending} className="w-full">
           Create account
         </Button>
       </form>
-      <p className="mt-6 text-sm text-slate-600">
+      <p className="mt-6 text-ink-2">
         Already have an account? <TextLink to="/login">Log in</TextLink>
       </p>
     </AuthLayout>
