@@ -154,6 +154,23 @@ export interface ScoreParts {
   soft: ScorePart;
 }
 
+export interface SuggestedJob {
+  job_id: string;
+  title: string;
+  company: string | null;
+  location: string | null;
+  overall_score: number;
+  experience: string;
+  matched_skills: string[];
+  missing_required: string[];
+}
+
+export interface SuggestedJobs {
+  open_jobs: number;
+  suitable_jobs: number;
+  results: SuggestedJob[];
+}
+
 export interface Gap {
   skill: string;
   options: string[];

@@ -108,7 +108,7 @@ def test_everything_except_auth_needs_a_login():
         for method in ("get", "post", "delete", "options"):
             assert getattr(APIClient(), method)(path).status_code == 401, (method, path)
         checked += 1
-    assert checked == 22
+    assert checked == 23
 
 
 def test_another_users_objects_do_not_exist(users, api, other_api):
@@ -124,6 +124,7 @@ def test_another_users_objects_do_not_exist(users, api, other_api):
         path = f"/api/v1/jobs/{job_id}/match/{resume_id}/"
         assert other_api.post(path).status_code == 404
         assert other_api.get(path).status_code == 404
+    assert other_api.get(f"/api/v1/resumes/{resume.pk}/suggested-jobs/").status_code == 404
     assert other_api.get("/api/v1/resumes/").json()["count"] == 1
     assert other_api.get("/api/v1/jobs/").json()["count"] == 1
     assert not Resume.objects.filter(is_deleted=True).exists()

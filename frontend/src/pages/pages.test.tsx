@@ -20,6 +20,7 @@ const lists = {
 const resumeRoutes = {
   "GET /resumes/r1/status/": () => ({ data: resume }),
   "GET /resumes/r1/": () => ({ data: resumeDetail }),
+  "GET /resumes/r1/suggested-jobs/": () => ({ data: { open_jobs: 0, suitable_jobs: 0, results: [] } }),
 };
 const jobRoutes = {
   "GET /jobs/j1/status/": () => ({ data: job }),
@@ -331,6 +332,70 @@ test("resume text is never treated as HTML, and only web links are clickable", a
   // Fields that old resumes do not have are simply left out.
   expect(screen.getByRole("heading", { name: "Kite Shop" })).toBeVisible();
   expect(screen.getByText("No work experience was found.")).toBeVisible();
+});
+
+const suggestion = (id: number, values = {}) => ({
+  job_id: `j${id}`, title: `Kite Job ${id}`, company: "Kite Co", location: null, overall_score: 90.4 - id,
+  experience: "Not assessed: the job does not state a minimum.", matched_skills: ["Python"], missing_required: [], ...values,
+});
+
+test("a resume starts with its main facts and the jobs that fit, and a job opens its report", async () => {
+  const user = userEvent.setup();
+  const position = { heading: "x", start: "2020-01", end: null, months: 30, description: [] };
+  const parsed_data = {
+    ...resumeDetail.parsed_data!, total_experience_months: 30,
+    experience: [
+      { ...position, title: "Kite Tester", organization: "Old Co", is_current: false },
+      { ...position, title: "Kite Engineer", organization: "Kite Co", is_current: true }],
+    education: [{ degree: "BTech", institution: "Kite College", start: null, end: null, grade: null, text: ["BTech"] }],
+  };
+  const results = [
+    suggestion(1, { missing_required: ["Docker"], experience: "The resume shows 2 years 6 months; the job asks for 3 years." }),
+    ...[2, 3, 4, 5, 6].map((id) => suggestion(id))];
+  let works = false;
+  const calls = mockApi({
+    ...lists, ...resumeRoutes, ...jobRoutes,
+    "GET /resumes/r1/": () => ({ data: { ...resumeDetail, parsed_data } }),
+    "GET /resumes/r1/suggested-jobs/": () => ({ data: { open_jobs: 9, suitable_jobs: 6, results } }),
+    "POST /jobs/j1/match/r1/": () => (works ? { data: report } : { status: 409, data: { detail: "This job is closed.", code: "job_closed" } }),
+    "GET /jobs/j1/match/r1/": () => ({ data: report }),
+  });
+  renderApp("/resumes/r1");
+  const fact = async (label: string) => (await screen.findByText(label)).nextElementSibling;
+  expect(await fact("Work experience")).toHaveTextContent("2 years 6 months");
+  expect(await fact("Current role")).toHaveTextContent("Kite Engineer, Kite Co");
+  expect(await fact("Main skill areas")).toHaveTextContent("Programming languages (1)");
+  expect(screen.getAllByText("BTech, Kite College")[0]).toBeVisible();
+
+  expect(await screen.findByText("6 of 9 open jobs ask for skills in your resume.")).toBeVisible();
+  const first = screen.getByRole("link", { name: "Kite Job 1" }).closest("li")!;
+  expect(first).toHaveTextContent(/89 out of 100.*You have:.*Python.*Required, not found:.*Docker.*the job asks for 3 years/);
+  const second = screen.getByRole("link", { name: "Kite Job 2" }).closest("li")!;
+  expect(second).toHaveTextContent("Every required skill was found in your resume.");
+  expect(second).not.toHaveTextContent("Not assessed");
+  expect(within(second).getByRole("link", { name: "Practise for Kite Job 2" })).toHaveAttribute("href", "/interviews/new?resume=r1&job=j2");
+  expect(screen.queryByText("Kite Job 6")).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Show all 6" }));
+  expect(screen.getByText("Kite Job 6")).toBeVisible();
+
+  await user.click(screen.getByRole("button", { name: "See the full match for Kite Job 1" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("This job is closed.");
+  works = true;
+  await user.click(screen.getByRole("button", { name: "See the full match for Kite Job 1" }));
+  expect(await screen.findByRole("heading", { name: "Match report" })).toBeVisible();
+  expect(calls.filter((call) => call.startsWith("POST"))).toHaveLength(2);
+});
+
+test.each([
+  [0, "Jobs appear here as soon as an administrator adds them."],
+  [1, "No open job asks for a technical skill found in this resume."],
+])("with %i open jobs and none that fits, the resume page says so", async (open_jobs, text) => {
+  mockApi({
+    ...lists, ...resumeRoutes,
+    "GET /resumes/r1/suggested-jobs/": () => ({ data: { open_jobs, suitable_jobs: 0, results: [] } }),
+  });
+  renderApp("/resumes/r1");
+  expect(await screen.findByText(text)).toBeVisible();
 });
 
 test("a failed resume shows the reason", async () => {

@@ -1,11 +1,12 @@
 """Compare a resume with a job. Takes milliseconds, so it runs without Celery."""
+from collections.abc import Collection
 from decimal import Decimal
 
 from django.db import transaction
 
 from ai.matching.scoring import JobSkillInput, Score, score_match
 from apps.jobs.models import JobDescription, JobVisibility
-from apps.jobs.requirements import job_requirements
+from apps.jobs.requirements import Requirement, job_requirements
 from apps.jobs.services import JobStatus, job_status, readable_jobs
 from apps.matching.models import MatchAnalysis
 from apps.resumes.models import ParsingStatus, Resume, ResumeSkill
@@ -53,15 +54,20 @@ def lock_ready_pair(user, resume_id, job_id) -> tuple[Resume, JobDescription]:
         raise MatchError("not_found", "The resume or job was not found.")
     if job.visibility == JobVisibility.CLOSED:
         raise MatchError("job_closed", "This job is closed, so nothing new can be started with it.")
-    if resume.status == ParsingStatus.FAILED or resume_error(resume, resume.embedding is not None):
-        raise MatchError("resume_failed", "The resume could not be processed. Open it to see why.")
-    if resume.status != ParsingStatus.COMPLETED or resume.embedding is None:
-        raise MatchError("resume_processing", "The resume is still being analyzed. Please try again shortly.")
+    check_resume_ready(resume)
     if job_status(job) is JobStatus.FAILED:
         raise MatchError("job_failed", "The job description could not be analyzed, so it cannot be used.")
     if job_status(job) is JobStatus.PENDING:
         raise MatchError("job_processing", "The job is still being analyzed. Please try again shortly.")
     return resume, job
+
+
+def check_resume_ready(resume: Resume) -> None:
+    """Raise MatchError unless the resume is analyzed."""
+    if resume.status == ParsingStatus.FAILED or resume_error(resume, resume.embedding is not None):
+        raise MatchError("resume_failed", "The resume could not be processed. Open it to see why.")
+    if resume.status != ParsingStatus.COMPLETED or resume.embedding is None:
+        raise MatchError("resume_processing", "The resume is still being analyzed. Please try again shortly.")
 
 
 def get_match(user, resume_id, job_id) -> dict:
@@ -114,23 +120,8 @@ def compare(resume: Resume, job: JobDescription) -> dict:
         for row in ResumeSkill.objects.filter(resume=resume, is_deleted=False, skill__is_deleted=False)
         .select_related("skill")
     }
-    # Zero months means no dated work was found, which does not prove a lack of experience.
-    parsed = resume.parsed_json or {}
-    months = parsed.get("total_experience_months") or None
-    # With no headings at all, the parser cannot tell whether experience is listed.
-    sections = set(parsed.get("sections", {}))
-    listed = "experience" in sections or sections <= {"header"}
-    score = score_match(
-        [
-            JobSkillInput(
-                tuple(str(row.skill_id) for row in item.rows), item.is_soft, item.is_required, item.importance)
-            for item in wanted
-        ],
-        {str(skill_id) for skill_id in held},
-        job.min_years_experience,
-        months,
-        listed,
-    )
+    months, listed = _experience(resume)
+    score = score_requirements(resume, job, wanted, held)
 
     matched, related, missing = [], [], []
     for item in wanted:
@@ -171,6 +162,34 @@ def compare(resume: Resume, job: JobDescription) -> dict:
         },
         "notes": _notes(score, months, listed, job, any(row.minimum_years for item in wanted for row in item.rows)),
     }
+
+
+def score_requirements(
+    resume: Resume, job: JobDescription, wanted: list[Requirement], held_ids: Collection
+) -> Score:
+    """The one place that turns a resume and a job into a score, so a suggestion and its report always agree."""
+    months, listed = _experience(resume)
+    return score_match(
+        [
+            JobSkillInput(
+                tuple(str(row.skill_id) for row in item.rows), item.is_soft, item.is_required, item.importance)
+            for item in wanted
+        ],
+        {str(skill_id) for skill_id in held_ids},
+        job.min_years_experience,
+        months,
+        listed,
+    )
+
+
+def _experience(resume: Resume) -> tuple[int | None, bool]:
+    """The total months of work, or None if unknown, and whether the resume lists experience at all."""
+    # Zero months means no dated work was found, which does not prove a lack of experience.
+    parsed = resume.parsed_json or {}
+    months = parsed.get("total_experience_months") or None
+    # With no headings at all, the parser cannot tell whether experience is listed.
+    sections = set(parsed.get("sections", {}))
+    return months, "experience" in sections or sections <= {"header"}
 
 
 def _related_skills(targets: list[Skill], held: list[Skill]) -> list[dict]:

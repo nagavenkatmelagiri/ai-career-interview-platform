@@ -14,7 +14,7 @@ export default function ResumesPage() {
 
   return (
     <>
-      <PageHeader title="Resumes" intro="Upload a resume to see its skills and compare it with jobs." />
+      <PageHeader title="Resumes" intro="Upload a resume to see a summary and the jobs that fit it best." />
       <div className="space-y-5">
         <UploadCard />
         <Card title="Your resumes">

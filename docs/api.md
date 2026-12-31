@@ -66,6 +66,7 @@ Counters are kept in Redis. Behind a reverse proxy, set `NUM_PROXIES`; otherwise
 | `GET /resumes/{id}/status/` | Processing progress |
 | `POST /resumes/{id}/retry/` | Repeat the step that failed |
 | `DELETE /resumes/{id}/` | Delete a resume |
+| `GET /resumes/{id}/suggested-jobs/` | The open jobs that fit the resume, best first |
 | `GET /jobs/` | List the open jobs |
 | `GET /jobs/{id}/` | Text and requirements |
 | `GET /jobs/{id}/status/` | Analysis progress |
@@ -229,6 +230,19 @@ Any one of the `options` meets the requirement. `assumed_required` is true when 
 
 ```json
 {"skill": "Tableau or Power BI", "options": ["Tableau", "Power BI"], "category": "DATA_SCIENCE_AI", "is_required": true, "related_skills_held": []}
+```
+
+`GET /resumes/{id}/suggested-jobs/` ranks the open jobs that share a technical skill with the resume, highest score first, and sends the best 10. The score is the one a full comparison gives. Nothing is saved. `open_jobs` is how many were compared and `suitable_jobs` how many fit. The codes are the ones for resumes above.
+
+```json
+{
+  "open_jobs": 11, "suitable_jobs": 1,
+  "results": [{
+    "job_id": "10e250d2-…", "title": "Backend Developer", "company": "Northwind", "location": null, "overall_score": 72.67,
+    "experience": "The resume shows 5 years 7 months; the job asks for 3 years.",
+    "matched_skills": ["Django", "Docker", "PostgreSQL"], "missing_required": ["Communication", "Kubernetes"]
+  }]
+}
 ```
 
 [Match scoring](architecture.md#match-scoring) explains how points are calculated.

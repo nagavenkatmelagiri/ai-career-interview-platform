@@ -9,6 +9,7 @@ Upload a resume, choose a job, and see how well they fit, which skills are missi
 - **Reads resumes** (PDF and DOCX): contact details, experience, education, projects and skills.
 - **Reads job descriptions:** required and preferred skills, choices such as "PostgreSQL or MySQL", and years of experience.
 - **Explains the match:** a score out of 100 built from fixed rules, with the sentence behind each matched skill.
+- **Suggests jobs:** after an upload, a short summary of the resume and the open jobs that fit it best, with the reasons.
 - **Shows skill gaps** for one job and across all of them.
 - **Runs practice interviews:** questions based on the resume and job, answers checked point by point, and a report.
 - **Has practice tests:** ten multiple-choice questions about aptitude or databases, with an explanation for each answer.
@@ -100,7 +101,7 @@ Jobs are added by an administrator. Create that account from `backend/`, and use
 venv\Scripts\python manage.py createsuperuser
 ```
 
-Open `http://localhost:5173`, log in with that email and add a job under "Manage jobs". Then create an ordinary account, upload a resume and compare it with the job. The API docs are at `http://127.0.0.1:8000/api/docs/`. If a resume stays "Waiting", check that the worker is running. After changing the code, restart the worker; the other two reload by themselves.
+Open `http://localhost:5173`, log in with that email and add a job under "Manage jobs". Then create an ordinary account and upload a resume: the job appears under "Jobs that fit this resume" if they share a technical skill. The API docs are at `http://127.0.0.1:8000/api/docs/`. If a resume stays "Waiting", check that the worker is running. After changing the code, restart the worker; the other two reload by themselves.
 
 To see what the parser reads from a resume without storing anything, run this from `backend/`:
 
