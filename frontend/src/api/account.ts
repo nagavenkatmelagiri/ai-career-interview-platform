@@ -17,6 +17,15 @@ export async function requestTokens(credentials: Credentials): Promise<Tokens> {
   return (await http.post<Tokens>("/auth/token", credentials)).data;
 }
 
+/** Ask the server to cancel this login. The browser forgets it in any case, so a failure is not shown. */
+export async function cancelLogin(refreshToken: string): Promise<void> {
+  try {
+    await http.post("/auth/logout", { refresh: refreshToken });
+  } catch {
+    // The login then ends by itself within a day.
+  }
+}
+
 export async function registerAccount(details: Registration): Promise<void> {
   await http.post("/auth/register", details);
 }

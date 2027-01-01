@@ -118,8 +118,15 @@ test("an expired session asks for a login and returns to the same page", async (
   expect(await screen.findByRole("heading", { name: "asha.pdf" })).toBeVisible();
 });
 
-test("logging out forgets the tokens and all loaded data", async () => {
-  mockApi(lists);
+test.each([
+  ["cancels the login on the server", { status: 204 }],
+  ["works when the server cannot be reached", { status: 503 }],
+])("logging out forgets the tokens and all loaded data, and %s", async (_, answer) => {
+  const cancelled: unknown[] = [];
+  mockApi({ ...lists, "POST /auth/logout": ({ data, headers }) => {
+    cancelled.push(JSON.parse(String(data)), headers.Authorization);
+    return answer;
+  } });
   const { queryClient } = renderApp("/dashboard");
   await screen.findByRole("heading", { name: "Welcome back, Asha" });
   await userEvent.click(screen.getByRole("button", { name: /Account and settings/ }));
@@ -127,6 +134,7 @@ test("logging out forgets the tokens and all loaded data", async () => {
   expect(await screen.findByRole("heading", { name: "Log in" })).toBeVisible();
   expect(screen.queryByText(/session has ended/)).not.toBeInTheDocument();
   expect([getAccessToken(), getRefreshToken()]).toEqual([null, null]);
+  await waitFor(() => expect(cancelled).toEqual([{ refresh: "refresh-1" }, undefined]));
   expect(queryClient.getQueryCache().getAll()).toEqual([]);
 });
 

@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
+import { cancelLogin } from "../api/account";
 import type { Tokens } from "../api/types";
 import { clearDrafts } from "../utils/drafts";
 import { AuthContext } from "./AuthContext";
@@ -27,6 +28,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   function logOut() {
+    const token = getRefreshToken();
+    if (token) void cancelLogin(token);
     clearSession();
     clearDrafts();
     queryClient.clear();

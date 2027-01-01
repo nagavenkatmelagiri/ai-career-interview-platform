@@ -5,7 +5,7 @@ JSON API built with Django REST Framework. The full schema is at `/api/schema/` 
 ## Conventions
 
 - **Base URL:** `/api/v1`
-- **Login:** every endpoint needs `Authorization: Bearer <access token>`, except register, token and refresh. The schema and docs pages are also public, but off in production.
+- **Login:** every endpoint needs `Authorization: Bearer <access token>`, except register, token, refresh and logout. The schema and docs pages are also public, but off in production.
 - **Content type:** `application/json`; resume uploads use `multipart/form-data`.
 - **Background work:** uploads and jobs return at once. Poll the `status/` endpoint every second or two until `ready_to_match` is `true` or `status` is `FAILED`. Every failure ends in `FAILED`: at any step, `error` says why, and work that is still unfinished 15 minutes after its last step is reported as `stalled`. A resume can be [tried again](#resumes). Interviews are polled at their own address.
 - **Lists** are newest first: `{"count", "next", "previous", "results"}`, 20 per page. Use `?page=` and `?page_size=` (up to 100).
@@ -59,6 +59,7 @@ Counters are kept in Redis. Behind a reverse proxy, set `NUM_PROXIES`; otherwise
 | `POST /auth/register` | Create an account |
 | `POST /auth/token` | Log in |
 | `POST /auth/token/refresh` | Get a new access token |
+| `POST /auth/logout` | Cancel a refresh token |
 | `GET /auth/me` | Your profile |
 | `PATCH /auth/me` | Change your profile |
 | `POST /auth/password` | Change your password |
@@ -125,7 +126,7 @@ The `/admin/` addresses answer 403 unless the account is an administrator.
 
 Names are optional and other fields are ignored. Emails are stored in lower case, and one address can register once whatever its capitals. The email is also the username, so it is limited to 150 characters. Ownership of the address is not verified.
 
-`POST /auth/token` takes `email` and `password`, and returns `access` (30 minutes) and `refresh` (one day). `POST /auth/token/refresh` takes `refresh` and returns a new `access`. There is no logout endpoint: a client logs out by discarding its tokens.
+`POST /auth/token` takes `email` and `password`, and returns `access` (30 minutes) and `refresh` (one day). `POST /auth/token/refresh` takes `refresh` and returns a new `access`. `POST /auth/logout` takes `refresh`, cancels it and always answers 204, also for a token that no longer works. Renewing with a cancelled token gets 401 `session_ended`. An access token that was already given out works until it expires.
 
 `GET /auth/me` returns the profile. `PATCH` changes any of the names, `target_title` and `experience_level` (`INTERN`, `JUNIOR`, `MID_LEVEL`, `SENIOR` or `STAFF_LEAD`). Other fields are ignored, and the email cannot be changed.
 
