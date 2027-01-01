@@ -38,7 +38,7 @@ Endpoints are described in [api.md](api.md). Views are thin: they check input, c
 
 - **Login by default.** `IsAuthenticated` is the default permission, so a new endpoint is private unless its view says otherwise.
 - **Ownership** is part of every query, so another user's object is a 404 and its existence is not revealed.
-- **Errors** share one handler in `core/api.py`. Unexpected ones are logged and return a generic message, even with `DEBUG` on.
+- **Errors** share one handler in `core/api.py`. Unexpected ones are logged and return a generic message, even with `DEBUG` on. In production `core/alerts.py` also emails them to the owner, and `core/watch.py` reports parts that stopped.
 - **Rate limits** use Redis so that all server processes share them.
 - **Emails are usernames.** The model's email column is not unique, but its username column is. Storing the lower-case email there lets the database reject duplicates without a migration. An account made with `createsuperuser` can use the API only if its username is its email in lower case.
 - **Password changes** end every session. Tokens carry a hash of the password hash (`CHECK_REVOKE_TOKEN`), so no token list is stored. The library does not check it on refresh, so `RefreshSerializer` does.

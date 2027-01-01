@@ -129,6 +129,8 @@ EMAIL_TIMEOUT = 20
 EMAIL_FILE_PATH = env('EMAIL_FILE_PATH', default='')
 EMAIL_BACKEND = 'django.core.mail.backends.{}.EmailBackend'.format(
     'smtp' if EMAIL_HOST else 'filebased' if EMAIL_FILE_PATH else 'console')
+# Gets an email when something breaks, see core/alerts.py and core/watch.py. Empty sends none.
+ALERT_EMAIL = env('ALERT_EMAIL', default='').strip()
 PASSWORD_RESET_TIMEOUT = 60 * 60  # Seconds that a link for a new password works.
 
 if PRODUCTION:
@@ -269,11 +271,14 @@ LOGGING = {
     'formatters': {
         'private': {'()': 'core.logs.PrivateFormatter', 'format': '%(asctime)s %(levelname)s %(name)s: %(message)s'},
     },
-    'handlers': {'console': {'class': 'logging.StreamHandler', 'formatter': 'private'}},
-    'root': {'handlers': ['console'], 'level': 'WARNING'},
+    'handlers': {
+        'console': {'class': 'logging.StreamHandler', 'formatter': 'private'},
+        'alerts': {'()': 'core.alerts.AlertHandler'},
+    },
+    'root': {'handlers': ['console', 'alerts'], 'level': 'WARNING'},
     'loggers': {
         # Django's own handlers would print the same errors without our formatter.
-        'django': {'handlers': ['console'], 'level': 'INFO', 'propagate': False},
+        'django': {'handlers': ['console', 'alerts'], 'level': 'INFO', 'propagate': False},
         'django.server': {'handlers': ['console'], 'level': 'INFO', 'propagate': False},
         'celery': {'level': 'INFO'},
         'apps': {'level': 'INFO'},

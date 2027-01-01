@@ -33,6 +33,7 @@ x-backend: &backend
     EMAIL_USER: ${EMAIL_USER:-}
     EMAIL_PASSWORD: ${EMAIL_PASSWORD:-}
     EMAIL_FROM: ${EMAIL_FROM:-}
+    ALERT_EMAIL: ${ALERT_EMAIL:-}
     DATABASE_URL: postgres://careerai_app:${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in .env.production}@db:5432/careerai
     REDIS_URL: redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env.production}@redis:6379/0
     OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
@@ -186,6 +187,15 @@ services:
       timeout: 10s
       start_period: 120s
       start_interval: 5s
+
+  # Looks at all parts every five minutes and sends ALERT_EMAIL a message when one stops working.
+  watch:
+    <<: *backend
+    command: ["python", "-m", "core.watch"]
+    init: true
+    volumes: ["./backups:/backups:ro"]
+    depends_on:
+      prepare: {condition: service_completed_successfully}
 
 volumes:
   database:

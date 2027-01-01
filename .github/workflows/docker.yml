@@ -39,6 +39,12 @@ jobs:
         run: |
           curl --fail --silent --show-error http://localhost:8080/ | grep '<div id="root">'
           curl --fail --silent --show-error http://localhost:8080/api/health/
+      - name: Check that the watcher sees every part working, except the AI model, which is not here
+        run: |
+          docker compose exec -T watch python -c "
+          from core.watch import django, look
+          django.setup()
+          found = look(); print(found); assert list(found) == ['AI model']"
       - name: Restore the first nightly backup
         run: |
           export COMPOSE_PROGRESS=quiet
