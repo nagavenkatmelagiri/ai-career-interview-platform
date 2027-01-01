@@ -227,10 +227,21 @@ flowchart LR
 **Reliability**
 
 - Each attempt has an id. A task saves only while its id is current, so repeated or late tasks change nothing.
-- One model request may take 60 seconds and writing all questions about four minutes. Work that is not finished after ten minutes counts as failed and can be retried.
+- Interview work has its own queue, because one interview can keep the model busy for minutes. In production a second worker takes it, so resumes and jobs do not wait. In development one worker takes both queues.
+- One model request may take 60 seconds, writing all questions about four minutes, and work that is not finished after ten minutes counts as failed and can be retried. `limits.py` derives all of these from `OLLAMA_TIMEOUT`, so a slower server needs only that one setting. Time spent waiting in the queue is not counted once the work begins.
 - Interviews are erased with their resume or job, like match reports, or on their own.
 
 **Measured quality** (qwen3:8b, invented answers labelled by hand, `tests/interview_quality.py`): on 25 new answers with 100 points to judge, 3 judgements were wrong. Two gave credit wrongly: a list of keywords in an injected instruction, and "a load balancer balances the load". One missed a correct point. None of the 20 points in confidently wrong answers got credit. This is a small test; expect more mistakes with real answers.
+
+**Smaller models**, on the same 100 points. The time is for one checking request on two cores of an Intel i7-13620H without the graphics card:
+
+| Model | Credit given wrongly | Correct point missed | Seconds |
+| --- | --- | --- | --- |
+| `qwen3:8b` | 2 | 1 | not measured |
+| `qwen3:4b-instruct` | 0 | 7 | about 19 |
+| `qwen3:1.7b` | 5 | 12 | about 11 |
+
+So `qwen3:4b-instruct` is the choice for a server without a graphics card: it is stricter, but does not reward wrong answers. The reply format fixes the number of every point, because the 4B models otherwise lose count.
 
 **Limits**
 
@@ -243,7 +254,7 @@ flowchart LR
 
 - **Windows workers** need `--pool=solo` or `--pool=threads`. Neither enforces Celery time limits, so tasks must set their own I/O timeouts, and resumes are read in a separate process that can be stopped.
 - **The embedding model truncates input at 256 tokens**, so long documents must be split before embedding.
-- **Use `qwen3:8b`, not `qwen3:4b`.** The installed 4b build ignores `think: false` for plain-text prompts and mixes its reasoning into the answer.
+- **Use `qwen3:8b` or `qwen3:4b-instruct`, not `qwen3:4b`.** The last one ignores `think: false` for plain-text prompts and mixes its reasoning into the answer.
 
 ## Practice tests
 

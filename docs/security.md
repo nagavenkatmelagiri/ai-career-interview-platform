@@ -41,7 +41,7 @@ Secrets live in `.env` files, which Git ignores.
 
 - The development database and Redis accept connections from this computer only.
 - In production they are on a private Docker network with passwords. The app's database user owns only its own database.
-- Database queries stop after 30 seconds. On Linux, tasks stop after 5 minutes, or 7.5 for interviews. Resumes and jobs that are still unfinished after 15 minutes are shown as failed, whichever step stopped.
+- Database queries stop after 30 seconds. On Linux, tasks stop after 5 minutes, or 7.5 for interviews (longer with a higher `OLLAMA_TIMEOUT`). Resumes and jobs that are still unfinished after 15 minutes are shown as failed, whichever step stopped.
 - Ollama has no login of its own. Keep it on `127.0.0.1` or a private network. The app ignores proxy settings when calling it, so resume text cannot leave through one.
 
 ## Known risks

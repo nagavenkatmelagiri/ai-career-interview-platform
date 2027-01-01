@@ -2,13 +2,13 @@ import logging
 
 from celery import shared_task
 
+from apps.interviews.limits import TASK_SECONDS, TASK_SOFT_SECONDS
 from apps.interviews.work import check_answer, write_questions
 
 logger = logging.getLogger(__name__)
 
 
-# The model calls limit themselves; see work.py. These limits only catch a task that hangs.
-_LIMITS = {"soft_time_limit": 420, "time_limit": 450}
+_LIMITS = {"soft_time_limit": TASK_SOFT_SECONDS, "time_limit": TASK_SECONDS}
 
 
 # Clients follow progress through the interview, not the Celery result.

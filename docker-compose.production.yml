@@ -31,6 +31,7 @@ x-backend: &backend
     REDIS_URL: redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env.production}@redis:6379/0
     OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
     OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:8b}
+    OLLAMA_TIMEOUT: ${OLLAMA_TIMEOUT:-60}
 
 services:
   db:
@@ -87,10 +88,11 @@ services:
       timeout: 10s
       start_period: 30s
 
-  worker:
+  # Reads resumes and jobs.
+  worker: &worker
     <<: *backend
     # One task at a time keeps memory low. A fresh process every 100 tasks returns memory to the system.
-    command: ["celery", "-A", "config", "worker", "--loglevel", "info", "--concurrency", "1", "--max-tasks-per-child", "100"]
+    command: ["celery", "-A", "config", "worker", "-Q", "celery", "--loglevel", "info", "--concurrency", "1", "--max-tasks-per-child", "100"]
     stop_grace_period: 60s
     depends_on:
       prepare: {condition: service_completed_successfully}
@@ -100,6 +102,11 @@ services:
       interval: 60s
       timeout: 30s
       start_period: 60s
+
+  # Apart from the worker above, because one interview keeps the AI model busy for minutes.
+  interview-worker:
+    <<: *worker
+    command: ["celery", "-A", "config", "worker", "-Q", "celery-interviews", "--loglevel", "info", "--concurrency", "1", "--max-tasks-per-child", "100"]
 
   web:
     <<: *hardened
