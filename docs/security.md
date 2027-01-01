@@ -33,6 +33,7 @@ Secrets live in `.env` files, which Git ignores.
 
 ## Requests, errors and logs
 
+- One user may send 240 requests a minute, and expensive actions have [lower limits](api.md#rate-limits). Requests with a wrong token are refused before they are counted. They cost no database query.
 - Requests other than uploads may be 1 MB. Malformed ones get a 4xx answer.
 - Unexpected errors return a general message. Logs leave out email addresses, passwords in URLs and the row values that PostgreSQL adds to errors.
 - API answers are not cached and may not load anything. The website's Content Security Policy allows only its own files.

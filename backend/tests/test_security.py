@@ -375,7 +375,8 @@ def test_hostile_text_is_stored_as_plain_text(admin):
 
 @database
 def test_guessing_one_password_from_many_addresses_is_stopped(people, monkeypatch):
-    monkeypatch.setattr(SimpleRateThrottle, "THROTTLE_RATES", {"login": "100/min", "login_failures": "3/hour"})
+    monkeypatch.setattr(SimpleRateThrottle, "THROTTLE_RATES", {
+        "general": "100/min", "login": "100/min", "login_failures": "3/hour"})
 
     def log_in(password, address, email=people[0].email):
         return APIClient().post(LOGIN, {"email": email, "password": password}, REMOTE_ADDR=address).status_code
@@ -390,7 +391,8 @@ def test_guessing_one_password_from_many_addresses_is_stopped(people, monkeypatc
 def test_every_scope_has_a_limit():
     rates = ScopedRateThrottle.THROTTLE_RATES
     assert set(rates) == {
-        "register", "login", "login_failures", "password_change", "account_delete", "resume_upload", "job_submit",
+        "general", "register", "login", "login_failures", "password_change", "account_delete", "resume_upload", "job_submit",
+        "match_create",
         "interview_start", "interview_answer", "practice_start", "job_apply"}
     assert all(rates.values())
 

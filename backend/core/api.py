@@ -52,10 +52,11 @@ class Pagination(PageNumberPagination):
 
 
 # A comment, because a docstring here would appear in the public API docs.
-# Applies `throttle_scope` to POST only, so polling and reading are not limited.
+# Applies `throttle_scope` to POST only, so polling and reading meet just the general limit.
 class ThrottledPostMixin:
     def get_throttles(self):
-        return [ScopedRateThrottle()] if self.request.method == "POST" else []
+        throttles = super().get_throttles()
+        return [*throttles, ScopedRateThrottle()] if self.request.method == "POST" else throttles
 
 
 class FailedLoginThrottle(SimpleRateThrottle):

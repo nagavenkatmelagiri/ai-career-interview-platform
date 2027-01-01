@@ -45,7 +45,7 @@ class LoginView(ThrottledPostMixin, TokenViewBase):
 
     def get_throttles(self):
         throttles = super().get_throttles()
-        return [*throttles, FailedLoginThrottle()] if throttles else []
+        return [*throttles, FailedLoginThrottle()] if self.request.method == "POST" else throttles
 
 
 @extend_schema(tags=["auth"])

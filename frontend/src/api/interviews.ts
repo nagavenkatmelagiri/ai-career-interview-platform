@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { http } from "./client";
-import { ApiError } from "./errors";
+import { pauseAfter } from "./polling";
 import type { Interview, InterviewListItem, NewInterview, Page } from "./types";
 import { clearDrafts } from "../utils/drafts";
 
@@ -25,8 +25,7 @@ export function useInterview(id: string) {
     queryKey: ["interviews", id],
     queryFn: async () => (await http.get<Interview>(`/interviews/${id}/`)).data,
     refetchInterval: ({ state }) => {
-      const refused = state.error instanceof ApiError && (state.error.status ?? 500) < 500;
-      return state.data && isWorking(state.data) && !refused ? POLL_MS : false;
+      return state.data && isWorking(state.data) ? (pauseAfter(state.error) ?? POLL_MS) : false;
     },
   });
 }

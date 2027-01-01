@@ -32,10 +32,11 @@ Use `code` in programs; `detail` is for people and its wording may change. Probl
 
 ### Rate limits
 
-Set in `DEFAULT_THROTTLE_RATES` in `config/settings.py`. Only POST counts, so polling is not limited.
+Set in `DEFAULT_THROTTLE_RATES` in `config/settings.py`. Every request counts towards the general limit, and the others count only POST. Normal polling stays far below the general limit. Without Redis the general limit is off, so saved results can still be read.
 
 | Requests | Limit |
 |---|---|
+| All requests, except the health check | 240 per minute per user, or per IP address without a login |
 | Register | 10 per hour per IP address |
 | Log in and refresh, together | 10 per minute per IP address |
 | Wrong passwords | 20 per hour per account, from any address |
@@ -43,6 +44,7 @@ Set in `DEFAULT_THROTTLE_RATES` in `config/settings.py`. Only POST counts, so po
 | Account deletion | 5 per hour per user |
 | Resume uploads and retries, together | 20 per hour per user |
 | New jobs, by administrators | 30 per hour per user |
+| Comparing a resume with a job | 60 per hour per user |
 | Starting an interview, or retrying its questions | 10 per hour per user |
 | Interview answers and repeated checks | 60 per hour per user |
 | Starting a practice test | 60 per hour per user |

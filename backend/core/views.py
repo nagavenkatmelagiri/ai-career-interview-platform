@@ -10,6 +10,7 @@ class HealthView(APIView):
 
     authentication_classes = []
     permission_classes = [AllowAny]
+    throttle_classes = []  # Must answer even when Redis does not.
 
     @extend_schema(exclude=True)
     def get(self, request):
