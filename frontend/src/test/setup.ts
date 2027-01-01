@@ -15,7 +15,7 @@ class ResizeObserverStub {
   disconnect() {}
 }
 globalThis.ResizeObserver ??= ResizeObserverStub;
-window.scrollTo = () => {};
+window.scrollTo = () => Promise.resolve() as unknown as void; // As Chrome does, so an effect must not return it.
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
   this.open = true;
 };

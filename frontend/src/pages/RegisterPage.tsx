@@ -4,7 +4,7 @@ import { registerAccount, requestTokens, type Registration } from "../api/accoun
 import { toApiError } from "../api/errors";
 import { useAuth } from "../auth/AuthContext";
 import { AuthLayout } from "../components/AuthLayout";
-import { focusFirstError, TextField } from "../components/Field";
+import { CheckField, focusFirstError, TextField } from "../components/Field";
 import { Alert, Button, TextLink } from "../components/ui";
 import { checkEmail, checkLength, checkNewPassword, collectErrors } from "../utils/validation";
 
@@ -14,6 +14,7 @@ export default function RegisterPage() {
   const { logIn } = useAuth();
   const form = useRef<HTMLFormElement>(null);
   const [values, setValues] = useState(EMPTY);
+  const [hasAgreed, setHasAgreed] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const register = useMutation({
     mutationFn: async (details: Registration) => {
@@ -41,6 +42,7 @@ export default function RegisterPage() {
       last_name: checkLength(values.last_name, 150),
       email: checkEmail(values.email),
       password: checkNewPassword(values.password),
+      agreed: hasAgreed ? undefined : "Please tick this box to create an account.",
     });
     setErrors(found);
     if (Object.keys(found).length > 0) return focusFirstError(event.currentTarget);
@@ -48,7 +50,7 @@ export default function RegisterPage() {
   }
 
   return (
-    <AuthLayout title="Create an account" intro="Your resume and results are visible only to you.">
+    <AuthLayout title="Create an account" intro="Your resume and results are visible only to you, until you apply for a job.">
       <form ref={form} onSubmit={handleSubmit} noValidate className="space-y-4">
         {register.error && <Alert tone="error">{register.error.message}</Alert>}
         <div className="grid gap-4 sm:grid-cols-2">
@@ -59,6 +61,15 @@ export default function RegisterPage() {
         <TextField
           label="Password" type="password" autoComplete="new-password"
           hint="At least 8 characters. Avoid common passwords and your own name." {...bind("password")}
+        />
+        <CheckField
+          checked={hasAgreed} onChange={(event) => setHasAgreed(event.target.checked)} error={errors.agreed}
+          label={
+            <>
+              I am 18 or older. I agree to the <TextLink to="/terms" newTab>terms of use</TextLink> and to the use of my data as the{" "}
+              <TextLink to="/privacy" newTab>privacy page</TextLink> describes.
+            </>
+          }
         />
         <Button type="submit" busy={register.isPending} className="w-full">
           Create account

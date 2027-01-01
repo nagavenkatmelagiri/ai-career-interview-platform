@@ -48,6 +48,7 @@ export async function register(page: Page, account: Account, firstName: string) 
   await page.getByLabel("First name").fill(firstName);
   await page.getByLabel("Email").fill(account.email);
   await page.getByLabel("Password").fill(account.password);
+  await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByRole("heading", { name: `Welcome back, ${firstName}` })).toBeVisible();
 }

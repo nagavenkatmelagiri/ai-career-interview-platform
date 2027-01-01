@@ -3,6 +3,8 @@ WORKDIR /site
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
 COPY . .
+# Shown on the privacy page and in the terms.
+ARG VITE_SITE_OWNER VITE_CONTACT_EMAIL
 RUN npm run build
 
 # This nginx image runs without root.

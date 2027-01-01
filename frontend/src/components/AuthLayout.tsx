@@ -2,6 +2,7 @@ import { FileText, ListChecks, MessagesSquare, type LucideIcon } from "lucide-re
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { Brand } from "./Brand";
+import { LegalLinks } from "./LegalPage";
 import { PageHeader } from "./ui";
 
 const STORY: { icon: LucideIcon; title: string; text: string }[] = [
@@ -22,6 +23,7 @@ export function AuthLayout({ title, intro, children }: { title: string; intro: s
           <PageHeader title={title} intro={intro} />
           {children}
         </div>
+        <LegalLinks />
       </main>
       <aside aria-label="What CareerAI does" className="deep m-3 hidden flex-col justify-center rounded-3xl p-14 text-white lg:flex">
         <p className="max-w-[16ch] font-display text-[clamp(32px,3.2vw,46px)] leading-[1.08] font-bold tracking-[-0.03em] text-balance">

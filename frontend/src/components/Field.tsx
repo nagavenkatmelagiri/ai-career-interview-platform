@@ -68,6 +68,23 @@ export function SelectField({ label, error, hint, ...rest }: Shared & SelectHTML
   );
 }
 
+/** A box that must be ticked. The label may hold links. */
+export function CheckField({ label, error, ...rest }: { label: ReactNode; error?: string } & InputHTMLAttributes<HTMLInputElement>) {
+  const id = useId();
+  return (
+    <div>
+      <div className="flex gap-3">
+        <input
+          {...rest} id={id} type="checkbox" aria-invalid={Boolean(error)} aria-describedby={error && `${id}-error`}
+          className="mt-0.5 size-5 shrink-0 accent-pine aria-invalid:outline-2 aria-invalid:outline-danger"
+        />
+        <label htmlFor={id} className="text-sm text-ink-2">{label}</label>
+      </div>
+      <FieldError id={`${id}-error`} error={error} />
+    </div>
+  );
+}
+
 /** After a failed submit, take the person to the first field that needs attention. */
 export function focusFirstError(form: HTMLFormElement): void {
   // Wait until React has marked the fields.
