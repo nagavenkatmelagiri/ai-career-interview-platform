@@ -7,7 +7,7 @@ from apps.matching.serializers import MatchListSerializer, MatchReportSerializer
 from apps.matching.models import MatchAnalysis
 from apps.matching.services import MatchError, get_match, list_matches, match_resume_to_job
 from apps.matching.suggestions import suggest_jobs
-from core.api import ApiError, ErrorSerializer
+from core.api import ApiError, ErrorSerializer, ThrottledPostMixin
 
 _NOT_FOUND = {"not_found", "match_not_found"}
 
@@ -24,7 +24,9 @@ class MatchListView(generics.ListAPIView):
 
 
 @extend_schema(tags=["matching"])
-class MatchView(APIView):
+class MatchView(ThrottledPostMixin, APIView):
+    throttle_scope = "match_create"
+
     @extend_schema(
         summary="Read the last comparison",
         description="Returns the saved report. POST again after changing the resume or job.",

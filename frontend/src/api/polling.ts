@@ -4,10 +4,17 @@ import type { Page, Processing } from "./types";
 
 const FAST_MS = 1_500;
 const SLOW_MS = 5_000;
+const BUSY_MS = 30_000; // After "too many requests", the limit has room again within a minute.
 const SLOW_AFTER_CHECKS = 20;
 
 export function isFinished(item: Processing): boolean {
   return item.ready_to_match || item.status === "FAILED";
+}
+
+/** False when asking again cannot help, a long wait after too many requests, and null when the error does not matter. */
+export function pauseAfter(error: unknown): number | false | null {
+  if (!(error instanceof ApiError) || error.status === null || error.status >= 500) return null;
+  return error.status === 429 ? BUSY_MS : false;
 }
 
 /**
@@ -15,7 +22,8 @@ export function isFinished(item: Processing): boolean {
  * TanStack Query also stops by itself when the page is left or the tab is hidden.
  */
 export function pollInterval(items: Processing[] | undefined, checks: number, error: unknown): number | false {
-  if (error instanceof ApiError && error.status !== null && error.status < 500) return false;
+  const pause = pauseAfter(error);
+  if (pause !== null) return pause;
   if (items && items.every(isFinished)) return false;
   return checks < SLOW_AFTER_CHECKS ? FAST_MS : SLOW_MS;
 }

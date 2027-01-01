@@ -56,6 +56,10 @@ describe("polling", () => {
     expect(pollInterval([waiting], 1, new ApiError("Not found.", 404))).toBe(false);
   });
 
+  test("waits half a minute after too many requests, instead of stopping", () => {
+    expect(pollInterval([waiting], 1, new ApiError("Too many attempts.", 429))).toBe(30_000);
+  });
+
   test("continues while something is waiting, and slows down", () => {
     expect(pollInterval([job, waiting], 1, null)).toBe(1_500);
     expect(pollInterval([waiting], 50, null)).toBe(5_000);

@@ -161,8 +161,10 @@ REST_FRAMEWORK = {
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
     'DEFAULT_PAGINATION_CLASS': 'core.api.Pagination',
     'EXCEPTION_HANDLER': 'core.api.exception_handler',
+    'DEFAULT_THROTTLE_CLASSES': ('core.throttles.GeneralThrottle',),
     # Per user when logged in, otherwise per IP address.
     'DEFAULT_THROTTLE_RATES': {
+        'general': '240/min',  # Every request. Two busy tabs need about 80.
         'register': '10/hour',
         'login': '10/min',
         'login_failures': '20/hour',  # Per account, from any address.
@@ -170,6 +172,7 @@ REST_FRAMEWORK = {
         'password_change': '10/hour',
         'resume_upload': '20/hour',
         'job_submit': '30/hour',
+        'match_create': '60/hour',
         'interview_start': '10/hour',
         'interview_answer': '60/hour',
         'practice_start': '60/hour',
