@@ -60,7 +60,7 @@ Three decisions worth a look:
 - **Data:** PostgreSQL 16 with pgvector, Redis
 - **AI:** sentence-transformers (all-MiniLM-L6-v2), spaCy, Ollama with Qwen3 8B
 - **Website:** React 19, TypeScript, Vite, Tailwind CSS, TanStack Query
-- **Tests:** 734 backend, 111 website and 5 browser tests, plus automatic checks on every pull request
+- **Tests:** 739 backend, 112 website and 5 browser tests, plus automatic checks on every pull request
 
 ## Run it
 

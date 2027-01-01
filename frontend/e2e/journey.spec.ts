@@ -74,8 +74,14 @@ test("from registration to a match report, and nobody else can see it", async ({
   await chooseInAccountMenu(page, "Dark theme");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark"); // Also proves that theme.js may run.
+  const copiedLogin = await page.evaluate(() => sessionStorage.getItem("refresh_token"));
+  const renew = () => page.request.post("/api/v1/auth/token/refresh", { data: { refresh: copiedLogin } });
+  expect((await renew()).status()).toBe(200);
+  const cancelled = page.waitForResponse("**/api/v1/auth/logout");
   await chooseInAccountMenu(page, "Log out");
   await expect(page.getByRole("heading", { name: "Log in" })).toBeVisible();
+  expect((await cancelled).status()).toBe(204);
+  expect((await renew()).status()).toBe(401); // A copy of the login is useless now.
   expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -87,6 +93,7 @@ test("from registration to a match report, and nobody else can see it", async ({
   expect(problems).toEqual([]);
 
   // The second person uses the same tab, so leftovers would show.
+  clearRateLimits(); // Reloads and renewals above count as logins.
   const ben = newAccount("ben");
   await register(page, ben, "Ben");
   await expect(page.getByText("No matches yet")).toBeVisible();

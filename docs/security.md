@@ -18,6 +18,7 @@ Secrets live in `.env` files, which Git ignores.
 ## Accounts
 
 - Requests carry a signed token in a header, not a cookie. Another website therefore cannot act for a logged-in person, and CSRF protection is needed only by the admin site.
+- Logging out cancels that login. Access that is already open ends within 30 minutes. If Redis loses its data, a cancelled login could be used again until it is a day old.
 - A password change, a disabled account and a deleted account all end every session at once.
 - One address may log in 10 times a minute. One account may have 20 wrong passwords an hour, from any address. After that even the right password must wait, so a stranger could lock someone out for up to an hour.
 - Every query is limited to the caller's own records and the shared jobs. Administrators can also add, change and close shared jobs. They cannot see anybody's private jobs, or resumes and results that were not sent with an application.
@@ -47,7 +48,7 @@ Secrets live in `.env` files, which Git ignores.
 
 ## Known risks
 
-- **Token in the browser.** A script injected into the page could read the refresh token and use it for up to a day. Logging out forgets the token but does not cancel it. The Content Security Policy makes this unlikely. An `HttpOnly` cookie would prevent reading it, but needs CSRF protection and a different login flow.
+- **Token in the browser.** A script injected into the page could read the refresh token and use it until the person logs out, or for up to a day. Closing the tab without logging out does not cancel it. The Content Security Policy makes this unlikely. An `HttpOnly` cookie would prevent reading it, but needs CSRF protection and a different login flow.
 - **No email.** Addresses are not verified and a forgotten password cannot be reset. Registration also shows whether an address already has an account.
 - **Old development password.** An earlier password of the local database is still in this repository's history. It was replaced and no longer works. If your database is older than that, [change its password](deployment.md#change-the-development-database-password).
 - **Backups** contain resumes and are not encrypted. Deleting an account does not remove it from older backups.

@@ -11,6 +11,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.utils import get_md5_hash_password
 
 from apps.accounts.models import User
+from apps.accounts.sessions import has_ended
 from apps.jobs.models import InterviewDifficulty
 
 
@@ -79,14 +80,20 @@ def new_tokens(user) -> dict:
 
 
 class RefreshSerializer(TokenRefreshSerializer):
-    """The library checks for a changed password only when an access token is used, not here."""
+    """Also refuses ended logins. The library checks for a changed password only when an access token is used."""
 
     def validate(self, attrs):
         refresh = self.token_class(attrs["refresh"])
         user = User.objects.filter(pk=refresh.get(api_settings.USER_ID_CLAIM)).first()
-        if user is None or refresh.get(api_settings.REVOKE_TOKEN_CLAIM) != get_md5_hash_password(user.password):
+        password_changed = (
+            user is None or refresh.get(api_settings.REVOKE_TOKEN_CLAIM) != get_md5_hash_password(user.password))
+        if password_changed or has_ended(refresh):
             raise AuthenticationFailed("Please log in again.", "session_ended")
         return super().validate(attrs)
+
+
+class LogoutSerializer(serializers.Serializer):
+    refresh = serializers.CharField(write_only=True, max_length=2000)
 
 
 class ProfileSerializer(serializers.ModelSerializer):

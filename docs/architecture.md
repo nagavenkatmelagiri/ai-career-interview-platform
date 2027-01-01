@@ -42,6 +42,7 @@ Endpoints are described in [api.md](api.md). Views are thin: they check input, c
 - **Rate limits** use Redis so that all server processes share them.
 - **Emails are usernames.** The model's email column is not unique, but its username column is. Storing the lower-case email there lets the database reject duplicates without a migration. An account made with `createsuperuser` can use the API only if its username is its email in lower case.
 - **Password changes** end every session. Tokens carry a hash of the password hash (`CHECK_REVOKE_TOKEN`), so no token list is stored. The library does not check it on refresh, so `RefreshSerializer` does.
+- **Logging out** cancels the refresh token. Its random id is kept in Redis until the token would have expired (`apps/accounts/sessions.py`), so nothing has to be cleaned up. Refresh tokens are not replaced at each renewal, because two tabs can share one login and would log each other out.
 - **Deleting** erases for good (`core/deletion.py`). The rows go in one transaction, and the file only after it succeeds. Background tasks change a record only if it still exists, so a deleted item cannot come back.
 
 [security.md](security.md) describes the protections and remaining risks, and [deployment.md](deployment.md) the Docker version.
@@ -58,7 +59,7 @@ React and TypeScript, described in [frontend/README.md](../frontend/README.md).
 - **The chosen theme** is the only thing in `localStorage`, and only after it was changed.
 - **Unsent interview answers** are kept in `sessionStorage` too. They survive a reload and an expired login, and are removed at logout.
 
-**Remaining risk:** a script injected into the page could read the refresh token and use it for up to a day. React shows all resume and job text as plain text, and only http and https links are clickable, which makes injection unlikely but not impossible. The Docker version also sends a Content Security Policy. An `HttpOnly` cookie would be safer still; see [security.md](security.md#known-risks).
+**Remaining risk:** a script injected into the page could read the refresh token and use it until the person logs out, or for up to a day. React shows all resume and job text as plain text, and only http and https links are clickable, which makes injection unlikely but not impossible. The Docker version also sends a Content Security Policy. An `HttpOnly` cookie would be safer still; see [security.md](security.md#known-risks).
 
 ## Resume processing
 

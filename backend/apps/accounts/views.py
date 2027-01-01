@@ -8,8 +8,9 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenRefreshView, TokenViewBase
 
 from apps.accounts.serializers import (
-    AccountDeleteSerializer, LoginSerializer, PasswordChangeSerializer, ProfileSerializer, RefreshSerializer,
-    RegisterSerializer, TokenPairSerializer, UserSerializer, new_tokens)
+    AccountDeleteSerializer, LoginSerializer, LogoutSerializer, PasswordChangeSerializer, ProfileSerializer,
+    RefreshSerializer, RegisterSerializer, TokenPairSerializer, UserSerializer, new_tokens)
+from apps.accounts.sessions import end_login
 from core.api import ApiError, ErrorSerializer, FailedLoginThrottle, ThrottledPostMixin
 from core.deletion import erase_account
 
@@ -56,6 +57,23 @@ class RefreshView(ThrottledPostMixin, TokenRefreshView):
     @extend_schema(summary="Get a new access token")
     def post(self, request, *args, **kwargs):
         return super().post(request, *args, **kwargs)
+
+
+@extend_schema(tags=["auth"])
+class LogoutView(APIView):
+    # The access token may have expired by now. Knowing the refresh token is enough to cancel it.
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    @extend_schema(
+        summary="Log out",
+        description="Cancels the refresh token. Access tokens made from it work until they expire, at most 30 minutes.",
+        request=LogoutSerializer, responses={204: None})
+    def post(self, request):
+        serializer = LogoutSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        end_login(serializer.validated_data["refresh"])
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 @extend_schema(tags=["profile"])
