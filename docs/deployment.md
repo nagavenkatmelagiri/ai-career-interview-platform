@@ -6,6 +6,7 @@
 browser -> web (nginx: website, /api) -> server (Django) -> db, redis
                                          worker (Celery: resumes, jobs) -> db, redis
                                          interview-worker (Celery) -> db, redis, Ollama
+nightly-backup -> db, uploads -> backups/
 ```
 
 The containers run without root and cannot change their own files. `db` and `redis` have no way in from outside.
@@ -40,11 +41,26 @@ The other time limits of an interview follow from `OLLAMA_TIMEOUT`. Measure a fe
 
 ## Backups
 
+Backups are encrypted with a key pair. The server needs only the public key, which can lock a backup but not open it. Make the pair once, on your own computer:
+
+```powershell
+docker compose -f docker-compose.production.yml --env-file .env.production run --rm make-backup-key
+```
+
+This writes two files to `backup-key/`, which Git ignores:
+
+- `public.asc` goes to the same folder on the server.
+- `private.asc` opens every backup. Keep it in two safe places, such as a password manager and a USB stick, and **never on the server**. Without it nobody can open a backup, not even you.
+
+The `nightly-backup` container then saves the database and uploads in `backups/` every day at `BACKUP_HOUR` (UTC) and deletes backups older than `BACKUP_DAYS`. The first backup follows at once. If the server was off or a backup failed, it tries again within ten minutes. An old backup is deleted only after a new one has succeeded. `docker compose ... ps` shows the container as unhealthy when there is no backup from the last 26 hours, and `logs nightly-backup` says why. To save one at any other time:
+
 ```powershell
 docker compose -f docker-compose.production.yml --env-file .env.production run --rm backup
 ```
 
-This saves the database and uploads in `backups/`, which Git ignores. Copy them to another device; they contain personal data. To check a backup without changing anything:
+**Copy the folders in `backups/` to another device as well**, because a lost server takes its backups with it. Delete those copies after the same number of days: the privacy page promises it. Keep a copy of `.env.production` too, in your password manager.
+
+To check a backup without changing anything, put `private.asc` in `backup-key/` and name the backup. Without the key this checks only that the files are undamaged:
 
 ```powershell
 docker compose -f docker-compose.production.yml --env-file .env.production run --rm restore 2026-01-31-120000
@@ -53,10 +69,12 @@ docker compose -f docker-compose.production.yml --env-file .env.production run -
 To put it back, which replaces the current data, stop the app first and add `--replace`:
 
 ```powershell
-docker compose -f docker-compose.production.yml --env-file .env.production stop server worker interview-worker
+docker compose -f docker-compose.production.yml --env-file .env.production stop server worker interview-worker nightly-backup
 docker compose -f docker-compose.production.yml --env-file .env.production run --rm restore 2026-01-31-120000 --replace
 docker compose -f docker-compose.production.yml --env-file .env.production up -d
 ```
+
+On a server, remove `private.asc` again afterwards. A restored backup also brings back accounts and resumes that people deleted after it was made, so delete those again.
 
 ## Before going public
 
@@ -65,7 +83,7 @@ docker compose -f docker-compose.production.yml --env-file .env.production up -d
 3. Set `SITE_URL` to the site's `https://` address, and the `EMAIL_` lines to those of a mail service. Without them the server does not start, because people could neither confirm their address nor replace a forgotten password. Port 587 or 465 is always encrypted. Register once yourself and check that the email arrives and is not marked as spam.
 4. Read the privacy page and the terms (`frontend/src/pages/PrivacyPage.tsx` and `TermsPage.tsx`) and correct what does not fit your site. Set `SITE_OWNER` and `CONTACT_EMAIL`, which both pages show publicly, then build again. The privacy page promises that the AI model runs on your own server, so change it if `OLLAMA_BASE_URL` points to somebody else's.
 5. Decide who may register (`ALLOW_REGISTRATION`), and read the [known risks](security.md#known-risks).
-6. Schedule backups and store them elsewhere.
+6. Put the public backup key on the server, check that `nightly-backup` is healthy, try a restore on your own computer, and copy backups to another device regularly.
 7. Raise `HSTS_SECONDS` once HTTPS works for good.
 
 ## Change the development database password

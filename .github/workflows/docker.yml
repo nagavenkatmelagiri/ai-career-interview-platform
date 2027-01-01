@@ -31,11 +31,25 @@ jobs:
           printf 'ALLOWED_HOSTS=localhost\nHTTPS=False\nNUM_PROXIES=1\n' >> .env.production
       - name: Build both images
         run: docker compose build
+      - name: Make a key for the backups
+        run: docker compose run --rm --no-deps make-backup-key
       - name: Start everything and wait until it is healthy
         run: docker compose up --detach --no-build --wait --wait-timeout 300
       - name: Open the website and the API
         run: |
           curl --fail --silent --show-error http://localhost:8080/ | grep '<div id="root">'
+          curl --fail --silent --show-error http://localhost:8080/api/health/
+      - name: Restore the first nightly backup
+        run: |
+          export COMPOSE_PROGRESS=quiet
+          before=$(docker compose run --rm --entrypoint psql backup -Atc 'SELECT count(*) FROM skills_skill')
+          test "$before" -gt 0
+          docker compose run --rm --entrypoint psql backup -c 'DELETE FROM skills_skill'
+          name=$(sudo ls backups | tail -n 1)
+          docker compose stop server worker interview-worker nightly-backup
+          docker compose run --rm restore "$name" --replace
+          test "$(docker compose run --rm --entrypoint psql backup -Atc 'SELECT count(*) FROM skills_skill')" = "$before"
+          docker compose up --detach --no-build --wait --wait-timeout 300
           curl --fail --silent --show-error http://localhost:8080/api/health/
       - name: Show the logs
         if: failure()
