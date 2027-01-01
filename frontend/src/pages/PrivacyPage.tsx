@@ -44,7 +44,7 @@ export default function PrivacyPage() {
       <LegalSection title="How long we keep it">
         <ul>
           <li>Until you delete it. Deleting a resume also deletes its file, match reports, interviews and applications. Deleting your account deletes everything in it.</li>
-          <li>Deleted data stays in older backups until those are removed. We use backups only to repair the site after a failure.</li>
+          <li>Deleted data stays in encrypted backups for up to 15 days. We use backups only to repair the site after a failure.</li>
           <li>If you withdraw an application, an administrator may still have notes or copies they made before.</li>
         </ul>
       </LegalSection>

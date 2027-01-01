@@ -59,7 +59,7 @@ The [privacy page](../frontend/src/pages/PrivacyPage.tsx) tells people what is k
 - **Registration shows whether an address has an account.** Hiding it would mean that people who forgot about their account get no clear answer. The limit is 10 attempts an hour from one address.
 - **Email is the key to an account.** Whoever can read a person's mail can choose a new password here. There is no second factor.
 - **Old development password.** An earlier password of the local database is still in this repository's history. It was replaced and no longer works. If your database is older than that, [change its password](deployment.md#change-the-development-database-password).
-- **Backups** contain resumes and are not encrypted. Deleting an account does not remove it from older backups.
+- **Backups** contain resumes. They are encrypted with a key that the server cannot open them with, so a stolen backup is useless without your private key. Whoever takes over the server itself can still read the live data, and could delete the backups there, which is why they need a copy elsewhere. Deleted data stays in backups until those are deleted, by default after 14 days.
 
 ## Automatic checks
 

@@ -136,25 +136,56 @@ services:
   # Started only by hand: docker compose ... run --rm backup
   backup: &tools
     # Pinned so that an update cannot change the database's pgvector or Debian version unnoticed.
-    image: pgvector/pgvector:0.8.6-pg16-bookworm@sha256:ccc6e83d6e35e931dc7c5def2022729d5a6c370318d099181995567ff1fb4d6b
+    image: &tools-image pgvector/pgvector:0.8.6-pg16-bookworm@sha256:ccc6e83d6e35e931dc7c5def2022729d5a6c370318d099181995567ff1fb4d6b
     profiles: [tools]
-    entrypoint: ["sh", "/tools/backup.sh"]
+    entrypoint: ["bash", "/tools/backup.sh"]
     environment:
       PGHOST: db
       PGDATABASE: careerai
       PGUSER: careerai_app
       PGPASSWORD: ${APP_DB_PASSWORD}
+      BACKUP_DAYS: ${BACKUP_DAYS:-14}
+      BACKUP_HOUR: ${BACKUP_HOUR:-21}
     volumes:
       - media:/data/media
       - ./docker:/tools:ro
       - ./backups:/backups
+      - ./backup-key:/keys:ro
     networks: [private]
     depends_on:
       db: {condition: service_healthy}
 
   restore:
     <<: *tools
-    entrypoint: ["sh", "/tools/restore.sh"]
+    entrypoint: ["bash", "/tools/restore.sh"]
+
+  # Needed once, and better on your own computer than on the server.
+  make-backup-key:
+    image: *tools-image
+    profiles: [tools]
+    entrypoint: ["bash", "/tools/make-backup-key.sh"]
+    volumes:
+      - ./docker:/tools:ro
+      - ./backup-key:/keys
+    network_mode: none
+
+  # Saves a backup every day and deletes old ones. It shows as unhealthy when the last one is too old.
+  nightly-backup:
+    <<: *tools
+    profiles: []
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}
+    entrypoint: ["bash", "/tools/nightly-backup.sh"]
+    depends_on:
+      db: {condition: service_healthy}
+      prepare: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "bash", "/tools/nightly-backup.sh", "check"]
+      interval: 60s
+      timeout: 10s
+      start_period: 120s
+      start_interval: 5s
 
 volumes:
   database:
