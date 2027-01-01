@@ -7,7 +7,7 @@ import { useAuth } from "../auth/AuthContext";
 import { ConfirmEmailNotice } from "../components/ConfirmEmailNotice";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { focusFirstError, SelectField, TextField } from "../components/Field";
-import { Alert, Button, Card, ErrorState, Loading, PageHeader } from "../components/ui";
+import { Alert, Button, Card, ErrorState, Loading, PageHeader, TextLink } from "../components/ui";
 import { EXPERIENCE_LEVELS, formatDate } from "../utils/format";
 import { setTheme, useTheme, type Theme } from "../utils/theme";
 import { checkLength, checkNewPassword, checkRequired, collectErrors } from "../utils/validation";
@@ -31,6 +31,11 @@ export default function ProfilePage() {
         <div className="min-w-0 space-y-5 lg:col-span-5">
           <Card title="Appearance">
             <ThemeChoice />
+          </Card>
+          <Card title="Your data">
+            <p className="text-ink-2">
+              Read <TextLink to="/privacy">what we keep and who can see it</TextLink>, and the <TextLink to="/terms">terms of use</TextLink>.
+            </p>
           </Card>
           <Card title="Delete your account">
             <DeleteAccount />

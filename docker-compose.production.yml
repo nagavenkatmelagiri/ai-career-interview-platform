@@ -117,7 +117,11 @@ services:
   web:
     <<: *hardened
     image: careerai-web
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        VITE_SITE_OWNER: ${SITE_OWNER:-}
+        VITE_CONTACT_EMAIL: ${CONTACT_EMAIL:-}
     tmpfs: [/tmp]
     # Only this computer can open it. A proxy with a certificate has to stand in front of it to go public.
     ports: ["127.0.0.1:${WEB_PORT:-8080}:8080"]

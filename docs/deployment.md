@@ -63,9 +63,10 @@ docker compose -f docker-compose.production.yml --env-file .env.production up -d
 1. Put a proxy with a certificate in front of the website. It must set `X-Forwarded-Proto` and `X-Forwarded-For` itself. Keep `HTTPS=True` and `NUM_PROXIES=2`.
 2. Set `ALLOWED_HOSTS` to the real name.
 3. Set `SITE_URL` to the site's `https://` address, and the `EMAIL_` lines to those of a mail service. Without them the server does not start, because people could neither confirm their address nor replace a forgotten password. Port 587 or 465 is always encrypted. Register once yourself and check that the email arrives and is not marked as spam.
-4. Decide who may register (`ALLOW_REGISTRATION`), and read the [known risks](security.md#known-risks).
-5. Schedule backups and store them elsewhere.
-6. Raise `HSTS_SECONDS` once HTTPS works for good.
+4. Read the privacy page and the terms (`frontend/src/pages/PrivacyPage.tsx` and `TermsPage.tsx`) and correct what does not fit your site. Set `SITE_OWNER` and `CONTACT_EMAIL`, which both pages show publicly, then build again. The privacy page promises that the AI model runs on your own server, so change it if `OLLAMA_BASE_URL` points to somebody else's.
+5. Decide who may register (`ALLOW_REGISTRATION`), and read the [known risks](security.md#known-risks).
+6. Schedule backups and store them elsewhere.
+7. Raise `HSTS_SECONDS` once HTTPS works for good.
 
 ## Change the development database password
 

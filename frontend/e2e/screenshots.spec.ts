@@ -1,7 +1,7 @@
 // Takes pictures of every page with invented data. Runs only when SCREENSHOT_DIR is set.
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { addJob, addTechnicalQuestion, answerQuestion, chooseInAccountMenu, clearRateLimits, compare, newAccount, openPage, readJob, register, startInterview, uploadResume } from "./helpers";
+import { addJob, addTechnicalQuestion, answerQuestion, chooseInAccountMenu, clearRateLimits, compare, linkFromEmail, newAccount, openPage, readJob, register, startInterview, uploadResume } from "./helpers";
 
 const folder = process.env.SCREENSHOT_DIR;
 test.skip(!folder, "Set SCREENSHOT_DIR to take screenshots");
@@ -53,8 +53,16 @@ test("screenshots", async ({ page }) => {
   await capture("1-login");
   await page.goto("/register");
   await capture("1-register");
-  await register(page, newAccount("maya"), "Maya");
+  await page.goto("/privacy");
+  await capture("16-privacy");
+  await page.goto("/terms");
+  await capture("16-terms");
+  const maya = newAccount("maya");
+  await register(page, maya, "Maya");
   await capture("2-dashboard-empty");
+  await page.goto(await linkFromEmail(maya, "confirm-email"));
+  await page.getByRole("button", { name: "Confirm my address" }).click();
+  await page.getByRole("link", { name: "Go to the dashboard" }).click();
   await uploadResume(page);
   await addJob(page, "Backend Developer", "Northwind", readJob("backend_developer"));
   await capture("5-job-details");

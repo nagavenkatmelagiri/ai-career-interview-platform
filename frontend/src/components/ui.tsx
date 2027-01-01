@@ -41,9 +41,10 @@ export function ButtonLink({ to, color = "primary", className = "", children }: 
   );
 }
 
-export function TextLink({ to, children }: { to: string; children: ReactNode }) {
+/** `newTab` keeps a half-filled form open. */
+export function TextLink({ to, newTab = false, children }: { to: string; newTab?: boolean; children: ReactNode }) {
   return (
-    <Link to={to} className="font-semibold text-pine underline underline-offset-3 hover:text-pine-strong">
+    <Link to={to} target={newTab ? "_blank" : undefined} className="font-semibold text-pine underline underline-offset-3 hover:text-pine-strong">
       {children}
     </Link>
   );

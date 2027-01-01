@@ -4,6 +4,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
+import { Link } from "react-router";
 import { Brand } from "../components/Brand";
 import { GapBlocks, GapLegend, Meter, Ring } from "../components/Meter";
 import { Badge, ButtonLink, PageTitle } from "../components/ui";
@@ -348,6 +349,8 @@ function Footer() {
           <a href="#how" className={link}>How it works</a>
           <a href="#score" className={link}>The score</a>
           <a href={SOURCE_CODE} rel="noopener" className={link}>Source code</a>
+          <Link to="/privacy" className={link}>Privacy</Link>
+          <Link to="/terms" className={link}>Terms of use</Link>
         </nav>
       </div>
     </footer>

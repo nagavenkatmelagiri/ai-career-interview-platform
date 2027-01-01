@@ -26,11 +26,13 @@ import MatchPage from "./pages/MatchPage";
 import NotFoundPage from "./pages/NotFoundPage";
 import PracticePage from "./pages/PracticePage";
 import PracticeTestPage from "./pages/PracticeTestPage";
+import PrivacyPage from "./pages/PrivacyPage";
 import ProfilePage from "./pages/ProfilePage";
 import RegisterPage from "./pages/RegisterPage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
 import ResumePage from "./pages/ResumePage";
 import ResumesPage from "./pages/ResumesPage";
+import TermsPage from "./pages/TermsPage";
 
 export function App() {
   return (
@@ -44,6 +46,8 @@ export function App() {
       {/* Opened from an email, by somebody who may or may not be logged in here. */}
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/confirm-email" element={<ConfirmEmailPage />} />
+      <Route path="/privacy" element={<PrivacyPage />} />
+      <Route path="/terms" element={<TermsPage />} />
       <Route element={<RequireLogin />}>
         <Route element={<Layout />}>
           <Route path="/dashboard" element={<HomePage />} />

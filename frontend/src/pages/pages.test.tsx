@@ -91,6 +91,9 @@ test("registration shows the server's field errors, then logs in", async () => {
   await user.type(screen.getByLabelText("Password"), "12345678");
   await user.click(screen.getByRole("button", { name: "Create account" }));
   expect(screen.getByText("Use more than just numbers.")).toBeVisible();
+  const agree = screen.getByRole("checkbox", { name: /^I am 18 or older. I agree to the terms of use/ });
+  expect(agree).toHaveAccessibleDescription("Please tick this box to create an account.");
+  await user.click(agree);
 
   await user.type(screen.getByLabelText("Password"), "-kites");
   await user.click(screen.getByRole("button", { name: "Create account" }));

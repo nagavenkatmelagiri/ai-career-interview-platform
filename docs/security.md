@@ -28,6 +28,10 @@ Secrets live in `.env` files, which Git ignores.
 - An application gives every administrator the applicant's name, email, the chosen resume as text, its match score and the score of the latest finished practice interview for that job, but not the answers. The apply page lists this before anything is sent. Withdrawing, or deleting the resume or account, ends the access at once. What an administrator has copied elsewhere is outside the platform. Who opened an application is not recorded.
 - Nobody can become an administrator through the website or the API. That needs `manage.py createsuperuser` on the server.
 
+## Privacy
+
+The [privacy page](../frontend/src/pages/PrivacyPage.tsx) tells people what is kept, who sees it and for how long. It describes this code, so a change to what is stored, logged, sent or shown to administrators needs a change there too. Registering requires ticking a box that agrees to it and to the terms, and states an age of 18 or older. The website checks the box; the API does not ask for it, and the time of agreeing is the time of registering.
+
 ## Uploads
 
 - At most 5 MB. The website's nginx and Django refuse a larger request before reading it.

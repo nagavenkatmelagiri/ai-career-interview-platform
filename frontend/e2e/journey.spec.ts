@@ -89,6 +89,12 @@ test("from registration to a match report, and nobody else can see it", async ({
     await page.setViewportSize({ width, height: 800 });
     expect(await isTooWide(page), `The first page is too wide at ${width}`).toBe(false);
   }
+  await page.getByRole("navigation", { name: "Footer" }).getByRole("link", { name: "Privacy" }).click();
+  await expect(page.getByRole("heading", { name: "Privacy", level: 1 })).toBeInViewport();
+  expect(await isTooWide(page), "The privacy page is too wide for a phone").toBe(false);
+  await page.getByRole("link", { name: "Terms of use" }).click();
+  await expect(page.getByRole("heading", { name: "Terms of use", level: 1 })).toBeInViewport();
+  expect(await isTooWide(page), "The terms are too wide for a phone").toBe(false);
   await page.setViewportSize({ width: 1280, height: 800 });
   expect(problems).toEqual([]);
 
