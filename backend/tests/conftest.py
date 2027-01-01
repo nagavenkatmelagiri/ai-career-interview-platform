@@ -3,7 +3,8 @@ import pytest
 
 @pytest.fixture(autouse=True)
 def local_cache(settings):
-    """Keep rate-limit counters out of Redis, and fresh for every test."""
+    """Keep rate-limit counters out of Redis, and fresh for every test. Errors in tests alert nobody."""
+    settings.ALERT_EMAIL = ""
     settings.CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
     from django.core.cache import cache
 
