@@ -1,6 +1,8 @@
 import { useNavigate, useParams, useSearchParams } from "react-router";
+import { useProfile } from "../api/account";
 import { useAllApplications, useApply } from "../api/applications";
 import { useJob, useJobStatus } from "../api/jobs";
+import { ConfirmEmailNotice } from "../components/ConfirmEmailNotice";
 import { PairForm } from "../components/PairForm";
 import { useToast } from "../components/toast-context";
 import { Alert, Card, ErrorState, Loading, PageHeader, TextLink } from "../components/ui";
@@ -19,6 +21,7 @@ export default function ApplyPage() {
   const status = useJobStatus(jobId);
   const job = useJob(jobId, status.data);
   const applications = useAllApplications();
+  const profile = useProfile();
   const apply = useApply();
   const navigate = useNavigate();
   const showToast = useToast();
@@ -39,6 +42,8 @@ export default function ApplyPage() {
         <Alert>You have already applied for this job. <TextLink to="/applications">See your applications</TextLink></Alert>
       ) : !is_shared || !is_open ? (
         <Alert>This job does not take applications.</Alert>
+      ) : profile.data && !profile.data.email_confirmed ? (
+        <ConfirmEmailNotice profile={profile.data} />
       ) : (
         <Card className="max-w-2xl">
           <PairForm

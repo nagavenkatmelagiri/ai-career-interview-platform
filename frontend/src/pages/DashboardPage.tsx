@@ -10,6 +10,7 @@ import { useJobs } from "../api/jobs";
 import { useAllMatches } from "../api/matches";
 import { useResume, useResumes } from "../api/resumes";
 import type { InterviewListItem, Job, MatchListItem, Page, Profile, Resume, ResumeDetail } from "../api/types";
+import { ConfirmEmailNotice } from "../components/ConfirmEmailNotice";
 import { GapBars } from "../components/GapBars";
 import { InterviewStatusText } from "../components/InterviewStatusText";
 import { Meter, Ring } from "../components/Meter";
@@ -47,6 +48,7 @@ export default function DashboardPage() {
   return (
     <>
       <Welcome profile={profile.data} />
+      {profile.data && !profile.data.email_confirmed && <div className="mb-5"><ConfirmEmailNotice profile={profile.data} /></div>}
       <div className="grid gap-5 lg:grid-cols-12">
         <WithData query={matches} className="lg:col-span-12">
           {(all) =>

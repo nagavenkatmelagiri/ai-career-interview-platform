@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { addJob, clearRateLimits, newAccount, openAsAdmin, openPage, readJob, register, uploadResume } from "./helpers";
+import { addJob, clearRateLimits, linkFromEmail, newAccount, openAsAdmin, openPage, readJob, register, uploadResume } from "./helpers";
 
 test.beforeEach(clearRateLimits);
 
 test("a person applies, the administrator reads the resume and decides, and withdrawing ends the access", async ({ page, browser }) => {
+  test.skip(Boolean(process.env.E2E_SITE), "Another site sends real emails, which this test cannot read.");
   const title = `Backend Developer ${Date.now()}`; // The database is shared, so the name must be unique.
   const dev = newAccount("dev");
   await register(page, dev, "Dev");
@@ -11,6 +12,12 @@ test("a person applies, the administrator reads the resume and decides, and with
   await addJob(page, title, "Northwind", readJob("backend_developer"));
 
   await page.getByRole("link", { name: `Apply for ${title}` }).click();
+  await expect(page.getByText(/Confirm your email address before you apply/)).toBeVisible();
+  const applyUrl = page.url();
+  await page.goto(await linkFromEmail(dev, "confirm-email"));
+  await page.getByRole("button", { name: "Confirm my address" }).click();
+  await expect(page.getByText("Your email address is confirmed.")).toBeVisible();
+  await page.goto(applyUrl);
   await expect(page.getByText(/administrators of this website can see/)).toBeVisible();
   await page.setViewportSize({ width: 375, height: 812 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);

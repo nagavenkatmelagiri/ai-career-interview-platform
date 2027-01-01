@@ -71,9 +71,16 @@ class FailedLoginThrottle(SimpleRateThrottle):
         email = request.data.get("email") if isinstance(request.data, dict) else None
         if not isinstance(email, str):
             return None
+        return self._key_for(email)
+
+    def _key_for(self, email: str) -> str:
         # Hashed, so that Redis does not hold a list of email addresses.
         ident = hashlib.sha256(email.strip().lower().encode("utf-8", "replace")).hexdigest()
         return self.cache_format % {"scope": self.scope, "ident": ident}
+
+    def forget(self, email: str) -> None:
+        """Start counting afresh, because the owner has proved who they are."""
+        self.cache.delete(self._key_for(email))
 
     def throttle_success(self):
         return True

@@ -39,7 +39,10 @@ export default function LoginPage() {
           Log in
         </Button>
       </form>
-      <p className="mt-6 text-ink-2">
+      <p className="mt-6">
+        <TextLink to="/forgot-password">Forgot your password?</TextLink>
+      </p>
+      <p className="mt-2 text-ink-2">
         New here? <TextLink to="/register">Create an account</TextLink>
       </p>
     </AuthLayout>

@@ -14,6 +14,8 @@ def apply(user, resume_id, job_id) -> Application:
 
     It also saves a comparison, so the score that administrators see has a report the user can read.
     """
+    if not user.email_confirmed:  # Administrators answer to this address, so it must belong to the applicant.
+        raise MatchError("email_not_confirmed", "Confirm your email address first. We have sent you a link.")
     with transaction.atomic():
         # Locks the job, so two requests at once cannot both pass the check below.
         match_resume_to_job(user, resume_id, job_id)

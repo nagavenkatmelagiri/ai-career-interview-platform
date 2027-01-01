@@ -20,7 +20,10 @@ Secrets live in `.env` files, which Git ignores.
 - Requests carry a signed token in a header, not a cookie. Another website therefore cannot act for a logged-in person, and CSRF protection is needed only by the admin site.
 - Logging out cancels that login. Access that is already open ends within 30 minutes. If Redis loses its data, a cancelled login could be used again until it is a day old.
 - A password change, a disabled account and a deleted account all end every session at once.
-- One address may log in 10 times a minute. One account may have 20 wrong passwords an hour, from any address. After that even the right password must wait, so a stranger could lock someone out for up to an hour.
+- A link for a new password works once and for one hour. Asking for one gives the same answer for every address, so nobody learns who has an account from it. One account gets at most one such email in five minutes.
+- An address is confirmed with a link, which takes a click because some mail programs open links by themselves. Without it the account works, but cannot apply for a job. Accounts from before this check count as confirmed.
+- Emails leave out the person's name, so nobody can use the site to send their own text to a stranger. Their links use `SITE_URL`, never the address in a request.
+- One address may log in 10 times a minute. One account may have 20 wrong passwords an hour, from any address. After that even the right password must wait, so a stranger could lock someone out for up to an hour. Choosing a new password with a link ends that wait.
 - Every query is limited to the caller's own records and the shared jobs. Administrators can also add, change and close shared jobs. They cannot see anybody's private jobs, or resumes and results that were not sent with an application.
 - An application gives every administrator the applicant's name, email, the chosen resume as text, its match score and the score of the latest finished practice interview for that job, but not the answers. The apply page lists this before anything is sent. Withdrawing, or deleting the resume or account, ends the access at once. What an administrator has copied elsewhere is outside the platform. Who opened an application is not recorded.
 - Nobody can become an administrator through the website or the API. That needs `manage.py createsuperuser` on the server.
@@ -49,7 +52,8 @@ Secrets live in `.env` files, which Git ignores.
 ## Known risks
 
 - **Token in the browser.** A script injected into the page could read the refresh token and use it until the person logs out, or for up to a day. Closing the tab without logging out does not cancel it. The Content Security Policy makes this unlikely. An `HttpOnly` cookie would prevent reading it, but needs CSRF protection and a different login flow.
-- **No email.** Addresses are not verified and a forgotten password cannot be reset. Registration also shows whether an address already has an account.
+- **Registration shows whether an address has an account.** Hiding it would mean that people who forgot about their account get no clear answer. The limit is 10 attempts an hour from one address.
+- **Email is the key to an account.** Whoever can read a person's mail can choose a new password here. There is no second factor.
 - **Old development password.** An earlier password of the local database is still in this repository's history. It was replaced and no longer works. If your database is older than that, [change its password](deployment.md#change-the-development-database-password).
 - **Backups** contain resumes and are not encrypted. Deleting an account does not remove it from older backups.
 

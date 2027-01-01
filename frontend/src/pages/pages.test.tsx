@@ -8,7 +8,7 @@ import { renderApp } from "../test/render";
 
 const profile = {
   id: "u1", email: "asha@example.com", first_name: "Asha", last_name: "", target_title: null,
-  experience_level: "JUNIOR", date_joined: "2026-01-01T00:00:00Z", is_admin: false,
+  experience_level: "JUNIOR", date_joined: "2026-01-01T00:00:00Z", email_confirmed: true, is_admin: false,
 };
 const lists = {
   "GET /auth/me": () => ({ data: profile }),

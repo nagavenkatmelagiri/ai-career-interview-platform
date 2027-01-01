@@ -5,7 +5,7 @@ JSON API built with Django REST Framework. The full schema is at `/api/schema/` 
 ## Conventions
 
 - **Base URL:** `/api/v1`
-- **Login:** every endpoint needs `Authorization: Bearer <access token>`, except register, token, refresh and logout. The schema and docs pages are also public, but off in production.
+- **Login:** every endpoint needs `Authorization: Bearer <access token>`, except register, token, refresh, logout, the two for a forgotten password and the one that confirms an address. The schema and docs pages are also public, but off in production.
 - **Content type:** `application/json`; resume uploads use `multipart/form-data`.
 - **Background work:** uploads and jobs return at once. Poll the `status/` endpoint every second or two until `ready_to_match` is `true` or `status` is `FAILED`. Every failure ends in `FAILED`: at any step, `error` says why, and work that is still unfinished 15 minutes after its last step is reported as `stalled`. A resume can be [tried again](#resumes). Interviews are polled at their own address.
 - **Lists** are newest first: `{"count", "next", "previous", "results"}`, 20 per page. Use `?page=` and `?page_size=` (up to 100).
@@ -38,9 +38,13 @@ Set in `DEFAULT_THROTTLE_RATES` in `config/settings.py`. Every request counts to
 |---|---|
 | All requests, except the health check | 240 per minute per user, or per IP address without a login |
 | Register | 10 per hour per IP address |
-| Log in and refresh, together | 10 per minute per IP address |
+| Log in | 10 per minute per IP address |
+| Refresh the access token | 60 per minute per IP address |
 | Wrong passwords | 20 per hour per account, from any address |
 | Password changes | 10 per hour per user |
+| Asking for a link to choose a new password | 10 per hour per IP address, and one email in 5 minutes per account |
+| Using a link from an email | 30 per hour per IP address |
+| Sending the confirmation again | 5 per hour per user |
 | Account deletion | 5 per hour per user |
 | Resume uploads and retries, together | 20 per hour per user |
 | New jobs, by administrators | 30 per hour per user |
@@ -63,6 +67,10 @@ Counters are kept in Redis. Behind a reverse proxy, set `NUM_PROXIES`; otherwise
 | `GET /auth/me` | Your profile |
 | `PATCH /auth/me` | Change your profile |
 | `POST /auth/password` | Change your password |
+| `POST /auth/password/forgot` | Ask for a link to choose a new password |
+| `POST /auth/password/reset` | Choose a new password with that link |
+| `POST /auth/email/confirm` | Confirm your address with the link from the email |
+| `POST /auth/email/resend` | Send that link again |
 | `POST /auth/me/delete` | Delete your account and everything in it |
 | `GET /resumes/` | List resumes |
 | `POST /resumes/` | Upload a resume |
@@ -124,7 +132,7 @@ The `/admin/` addresses answer 403 unless the account is an administrator.
 {"id": "1f912af0-…", "email": "priya@example.com", "first_name": "Priya", "last_name": "Sharma"}
 ```
 
-Names are optional and other fields are ignored. Emails are stored in lower case, and one address can register once whatever its capitals. The email is also the username, so it is limited to 150 characters. Ownership of the address is not verified.
+Names are optional and other fields are ignored. Emails are stored in lower case, and one address can register once whatever its capitals. The email is also the username, so it is limited to 150 characters. An email with a link to confirm the address follows.
 
 `POST /auth/token` takes `email` and `password`, and returns `access` (30 minutes) and `refresh` (one day). `POST /auth/token/refresh` takes `refresh` and returns a new `access`. `POST /auth/logout` takes `refresh`, cancels it and always answers 204, also for a token that no longer works. Renewing with a cancelled token gets 401 `session_ended`. An access token that was already given out works until it expires.
 
@@ -134,11 +142,15 @@ Names are optional and other fields are ignored. Emails are stored in lower case
 {
   "id": "1f912af0-…", "email": "priya@example.com", "first_name": "Priya", "last_name": "Sharma",
   "target_title": "Backend Developer", "experience_level": "MID_LEVEL", "date_joined": "2026-12-23T08:09:11.402817Z",
-  "is_admin": false
+  "is_admin": false, "email_confirmed": true
 }
 ```
 
 `POST /auth/password` takes `current_password` and `new_password`, and returns a new `access` and `refresh`. Every earlier token stops working at once: access tokens get 401 `password_changed` and refresh tokens get 401 `session_ended`.
+
+`POST /auth/password/forgot` takes `email` and answers 204, whether or not that address has an account. The email holds a link to the website's `/reset-password#<token>`, which works once and for one hour. `POST /auth/password/reset` takes that `token` and `new_password`, answers 204, ends every session and also confirms the address.
+
+`POST /auth/email/confirm` takes the `token` of the link `/confirm-email#<token>`, which works for three days, and answers 204. `POST /auth/email/resend` sends that link again, or does nothing if the address is confirmed already. An account can be used without confirming, except for applying for a job. An expired, used or wrong `token` gets 400 `invalid_link`. If the queue is down, asking for an email gets 503 `email_unavailable`.
 
 ### Resumes
 
@@ -264,7 +276,7 @@ Any one of the `options` meets the requirement. `assumed_required` is true when 
 
 ### Applications
 
-`POST /applications/` takes `{"resume_id", "job_id"}`. The job must be an open shared one, and the resume ready. It also saves the comparison, so the applicant can read the report behind the score that administrators see. A person has one application for each job: a second one gets `already_applied` (409). Other codes are `not_shared` (409) and the ones for matching.
+`POST /applications/` takes `{"resume_id", "job_id"}`. The job must be an open shared one, and the resume ready. It also saves the comparison, so the applicant can read the report behind the score that administrators see. A person has one application for each job: a second one gets `already_applied` (409). Without a confirmed email address it gets `email_not_confirmed` (409). Other codes are `not_shared` (409) and the ones for matching.
 
 `status` is `APPLIED`, `SHORTLISTED` or `REJECTED`. Only administrators change it, in any direction, so a mistake can be undone. After withdrawing, a person can apply again.
 

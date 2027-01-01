@@ -392,7 +392,7 @@ def test_every_scope_has_a_limit():
     rates = ScopedRateThrottle.THROTTLE_RATES
     assert set(rates) == {
         "general", "register", "login", "login_failures", "password_change", "account_delete", "resume_upload", "job_submit",
-        "match_create",
+        "match_create", "token_refresh", "password_forgot", "email_link", "email_resend",
         "interview_start", "interview_answer", "practice_start", "job_apply"}
     assert all(rates.values())
 
@@ -435,11 +435,14 @@ def test_unknown_hosts_are_refused():
 
 SAFE = {
     "debug": False, "secret_key": "q8Zr2vL0xWm5Yk7Tn3Bc9Hd1Jf6Gs4Pa-uEoIiRtXyCzVbNjMlK", "allowed_hosts": ["app.test"],
-    "cors_origins": [], "database": {"ENGINE": "django.db.backends.postgresql", "PASSWORD": "w8Kq2nZx7Lp4"}}
+    "cors_origins": [], "database": {"ENGINE": "django.db.backends.postgresql", "PASSWORD": "w8Kq2nZx7Lp4"},
+    "https": True, "site_url": "https://app.test", "email_host": "smtp.app.test", "email_from": "hello@app.test"}
 
 
 def test_safe_production_settings_are_accepted():
     check_production(**SAFE)
+    # A trial on your own computer, which prints its emails.
+    check_production(**{**SAFE, "https": False, "site_url": "http://localhost:8080", "email_host": "", "email_from": ""})
 
 
 @pytest.mark.parametrize("change, message", [
@@ -455,6 +458,11 @@ def test_safe_production_settings_are_accepted():
     ({"database": {"ENGINE": "django.db.backends.sqlite3"}}, "DATABASE_URL"),
     ({"database": {**SAFE["database"], "PASSWORD": ""}}, "password"),
     ({"database": {**SAFE["database"], "PASSWORD": "secret_db_password"}}, "password"),
+    ({"site_url": ""}, "SITE_URL"),
+    ({"site_url": "http://app.test"}, "SITE_URL"),
+    ({"https": False, "site_url": "app.test"}, "SITE_URL"),
+    ({"email_host": ""}, "EMAIL_HOST"),
+    ({"email_from": ""}, "EMAIL_FROM"),
 ])
 def test_unsafe_production_settings_stop_the_start(change, message):
     with pytest.raises(ImproperlyConfigured, match=message) as problem:

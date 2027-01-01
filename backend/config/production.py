@@ -6,7 +6,8 @@ MIN_SECRET_LENGTH = 50
 _PUBLIC_WORDS = ("insecure", "change", "example", "placeholder", "secret_db_password", "your-", "<password>")
 
 
-def check_production(*, debug: bool, secret_key: str, allowed_hosts, cors_origins, database: dict) -> None:
+def check_production(*, debug: bool, secret_key: str, allowed_hosts, cors_origins, database: dict,
+                     https: bool, site_url: str, email_host: str, email_from: str) -> None:
     """Raise ImproperlyConfigured with every problem at once. Values are never shown."""
     problems = []
     if debug:
@@ -21,6 +22,10 @@ def check_production(*, debug: bool, secret_key: str, allowed_hosts, cors_origin
         problems.append("DATABASE_URL must point to PostgreSQL.")
     elif not database.get("PASSWORD") or _is_public(database["PASSWORD"]):
         problems.append("DATABASE_URL needs a private password.")
+    if not site_url.startswith("https://" if https else ("http://", "https://")):
+        problems.append("SITE_URL must be the address of the website, starting with https://.")
+    if https and not (email_host and email_from):  # A trial on your own computer prints emails instead.
+        problems.append("EMAIL_HOST and EMAIL_FROM are needed to confirm addresses and to reset passwords.")
     if problems:
         raise ImproperlyConfigured("Unsafe production settings:\n- " + "\n- ".join(problems))
 
