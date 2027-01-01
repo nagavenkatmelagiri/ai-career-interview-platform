@@ -26,7 +26,8 @@ ADMIN = "/api/v1/admin/applications/"
 @pytest.fixture
 def users():
     create = get_user_model().objects.create_user
-    return [create(username=f"{name.lower()}@example.com", email=f"{name.lower()}@example.com", first_name=name)
+    return [create(username=f"{name.lower()}@example.com", email=f"{name.lower()}@example.com", first_name=name,
+                   email_verified_at=timezone.now())
             for name in ("Asha", "Ben")]
 
 
@@ -121,6 +122,15 @@ def test_who_and_what_can_apply(users, resumes, job):
     assert send(users[1], resumes[1], job).status_code == 404  # Ben never used it, so for him it is gone.
     assert client_for(users[0]).post(MINE, {"resume_id": "x"}).status_code == 400
     assert not Application.objects.exists()
+
+
+def test_applying_needs_a_confirmed_address(users, resumes, job):
+    get_user_model().objects.update(email_verified_at=None)
+    refused = send(users[0], resumes[0], job)
+    assert (refused.status_code, refused.json()["code"]) == (409, "email_not_confirmed")
+    assert not Application.objects.exists() and not MatchAnalysis.objects.exists()
+    get_user_model().objects.update(email_verified_at=timezone.now())
+    assert send(users[0], resumes[0], job).status_code == 201
 
 
 def test_applying_is_rate_limited(users, resumes, job, monkeypatch):

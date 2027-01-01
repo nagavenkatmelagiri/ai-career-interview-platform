@@ -30,6 +30,33 @@ export async function registerAccount(details: Registration): Promise<void> {
   await http.post("/auth/register", details);
 }
 
+/** Ask for the email with the link. The answer is the same when the address has no account. */
+export async function requestPasswordLink(email: string): Promise<void> {
+  await http.post("/auth/password/forgot", { email });
+}
+
+export async function resetPassword(details: { token: string; new_password: string }): Promise<void> {
+  await http.post("/auth/password/reset", details);
+}
+
+export function useConfirmEmail() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (token: string) => {
+      await http.post("/auth/email/confirm", { token });
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["profile"] }),
+  });
+}
+
+export function useResendConfirmation() {
+  return useMutation({
+    mutationFn: async () => {
+      await http.post("/auth/email/resend");
+    },
+  });
+}
+
 export function useProfile() {
   return useQuery({
     queryKey: ["profile"],

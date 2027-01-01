@@ -43,7 +43,7 @@ A page calls a hook such as `useResumes()`, which returns `data`, `error` and `i
 - **The theme** is light until the person chooses dark. The choice is kept in `localStorage`, only in that browser.
 - **`theme.js` is a separate file** because the Content Security Policy does not allow scripts inside the page.
 - **Motion** is short and stops when the system asks for reduced motion.
-- **Pages:** `/` is the public first page. A person who is logged in goes to `/dashboard`, and an administrator goes on to `/admin/jobs`. The two have different menus. `/matches` and `/gaps` share one menu item and have tabs. An open interview (`/interviews/:id`) or practice test (`/practice/:id`) has its own frame without the menu. `/admin/jobs`, `/admin/applications` and `/admin/questions` show "Page not found" to everybody but an administrator.
+- **Pages:** `/` is the public first page. A person who is logged in goes to `/dashboard`, and an administrator goes on to `/admin/jobs`. The two have different menus. `/reset-password` and `/confirm-email` are opened from emails, logged in or not. `/matches` and `/gaps` share one menu item and have tabs. An open interview (`/interviews/:id`) or practice test (`/practice/:id`) has its own frame without the menu. `/admin/jobs`, `/admin/applications` and `/admin/questions` show "Page not found" to everybody but an administrator.
 
 ## How a login works
 
@@ -80,9 +80,9 @@ npm run build
 npm run test:e2e
 ```
 
-`npm test` uses a pretend API. `npm run test:e2e` needs Google Chrome, the Docker containers, the starter data (`load_skills` and `load_questions`) and Ollama with `qwen3:8b`. It starts its own server, worker and website on other ports, uses a separate Redis database and upload folder, and removes its test accounts afterwards. If it is stopped halfway, the next run removes them.
+`npm test` uses a pretend API. `npm run test:e2e` needs Google Chrome, the Docker containers, the starter data (`load_skills` and `load_questions`) and Ollama with `qwen3:8b`. It starts its own server, worker and website on other ports, uses a separate Redis database and upload folder, saves emails as files instead of sending them, and removes its test accounts afterwards. If it is stopped halfway, the next run removes them.
 
-To test a site that is already running, such as the [Docker version](../docs/deployment.md), set `E2E_SITE` to its address, and `E2E_ADMIN_EMAIL` and `E2E_ADMIN_PASSWORD` to an administrator account there. The jobs it adds stay on that site. Its test accounts are not removed. The limits of 10 logins a minute and 10 new accounts an hour still apply, so run one test at a time with `-g` and wait a minute between them.
+To test a site that is already running, such as the [Docker version](../docs/deployment.md), set `E2E_SITE` to its address, and `E2E_ADMIN_EMAIL` and `E2E_ADMIN_PASSWORD` to an administrator account there. The jobs it adds stay on that site. Its test accounts are not removed. The limits of 10 logins a minute and 10 new accounts an hour still apply, so run one test at a time with `-g` and wait a minute between them. Tests that need an email are skipped there.
 
 To take pictures of every page with invented data:
 
@@ -93,5 +93,5 @@ $env:SCREENSHOT_DIR = "C:\path\to\folder"; npm run test:e2e -- -g screenshots; R
 ## Limits
 
 - The choice lists for comparing show the newest 100 resumes and jobs.
-- Logging in and refreshing share one limit of 10 a minute, and each page reload refreshes once. After too many quick reloads the site asks you to wait; you stay logged in.
+- Each page reload refreshes the login once, and one address may do that 60 times a minute. After too many quick reloads the site asks you to wait; you stay logged in.
 - The website is in English only.

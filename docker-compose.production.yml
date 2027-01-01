@@ -27,6 +27,12 @@ x-backend: &backend
     BEHIND_HTTPS_PROXY: ${HTTPS:-True}
     NUM_PROXIES: ${NUM_PROXIES:-2}
     ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-True}
+    SITE_URL: ${SITE_URL:-http://localhost:${WEB_PORT:-8080}}
+    EMAIL_HOST: ${EMAIL_HOST:-}
+    EMAIL_PORT: ${EMAIL_PORT:-587}
+    EMAIL_USER: ${EMAIL_USER:-}
+    EMAIL_PASSWORD: ${EMAIL_PASSWORD:-}
+    EMAIL_FROM: ${EMAIL_FROM:-}
     DATABASE_URL: postgres://careerai_app:${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in .env.production}@db:5432/careerai
     REDIS_URL: redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env.production}@redis:6379/0
     OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
@@ -88,7 +94,7 @@ services:
       timeout: 10s
       start_period: 30s
 
-  # Reads resumes and jobs.
+  # Reads resumes and jobs, and sends emails.
   worker: &worker
     <<: *backend
     # One task at a time keeps memory low. A fresh process every 100 tasks returns memory to the system.

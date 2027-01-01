@@ -113,10 +113,29 @@ if 'postgresql' in DATABASES['default']['ENGINE']:
         'options': f"-c statement_timeout={env.int('DB_STATEMENT_TIMEOUT_MS', default=30_000)} -c lock_timeout=10000",
     })
 
+# The website's address, for the links in emails. It is never taken from a request, which could name another site.
+SITE_URL = env('SITE_URL', default='' if PRODUCTION else 'http://localhost:5173').rstrip('/')
+
+# Without a mail server, emails are printed in the window of the Celery worker, or saved in EMAIL_FILE_PATH.
+EMAIL_HOST = env('EMAIL_HOST', default='')
+EMAIL_PORT = env.int('EMAIL_PORT', default=587)
+EMAIL_HOST_USER = env('EMAIL_USER', default='')
+EMAIL_HOST_PASSWORD = env('EMAIL_PASSWORD', default='')
+DEFAULT_FROM_EMAIL = env('EMAIL_FROM', default='' if EMAIL_HOST else 'CareerAI <careerai@localhost>')
+# Always encrypted. Port 465 is encrypted from the start, the others switch to it.
+EMAIL_USE_SSL = EMAIL_PORT == 465
+EMAIL_USE_TLS = not EMAIL_USE_SSL
+EMAIL_TIMEOUT = 20
+EMAIL_FILE_PATH = env('EMAIL_FILE_PATH', default='')
+EMAIL_BACKEND = 'django.core.mail.backends.{}.EmailBackend'.format(
+    'smtp' if EMAIL_HOST else 'filebased' if EMAIL_FILE_PATH else 'console')
+PASSWORD_RESET_TIMEOUT = 60 * 60  # Seconds that a link for a new password works.
+
 if PRODUCTION:
     check_production(
         debug=DEBUG, secret_key=SECRET_KEY, allowed_hosts=ALLOWED_HOSTS, cors_origins=CORS_ALLOWED_ORIGINS,
-        database=DATABASES['default'])
+        database=DATABASES['default'], https=HTTPS, site_url=SITE_URL, email_host=EMAIL_HOST,
+        email_from=DEFAULT_FROM_EMAIL)
 
 AUTH_USER_MODEL = 'accounts.User'
 ALLOW_REGISTRATION = env.bool('ALLOW_REGISTRATION', default=True)
@@ -167,9 +186,13 @@ REST_FRAMEWORK = {
         'general': '240/min',  # Every request. Two busy tabs need about 80.
         'register': '10/hour',
         'login': '10/min',
+        'token_refresh': '60/min',  # Every page reload needs one.
         'login_failures': '20/hour',  # Per account, from any address.
         'account_delete': '5/hour',
         'password_change': '10/hour',
+        'password_forgot': '10/hour',
+        'email_link': '30/hour',  # Opening a link from an email.
+        'email_resend': '5/hour',
         'resume_upload': '20/hour',
         'job_submit': '30/hour',
         'match_create': '60/hour',

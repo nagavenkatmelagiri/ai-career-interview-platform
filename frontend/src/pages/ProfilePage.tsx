@@ -4,6 +4,7 @@ import { useChangePassword, useDeleteAccount, useProfile, useUpdateProfile } fro
 import { toApiError } from "../api/errors";
 import type { ExperienceLevel, Profile } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
+import { ConfirmEmailNotice } from "../components/ConfirmEmailNotice";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { focusFirstError, SelectField, TextField } from "../components/Field";
 import { Alert, Button, Card, ErrorState, Loading, PageHeader } from "../components/ui";
@@ -103,6 +104,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
   return (
     <form ref={form} onSubmit={handleSubmit} noValidate className="space-y-4">
       <TextField label="Email" value={profile.email} readOnly hint="The email address cannot be changed." />
+      <ConfirmEmailNotice profile={profile} />
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField label="First name" autoComplete="given-name" {...bind("first_name")} />
         <TextField label="Last name" autoComplete="family-name" {...bind("last_name")} />

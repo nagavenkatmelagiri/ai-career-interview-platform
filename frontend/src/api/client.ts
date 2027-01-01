@@ -10,7 +10,9 @@ declare module "axios" {
 }
 
 const BASE_URL = "/api/v1";
-const PUBLIC_PATHS = ["/auth/register", "/auth/token", "/auth/logout"];
+const PUBLIC_PATHS = [
+  "/auth/register", "/auth/token", "/auth/logout", "/auth/password/forgot", "/auth/password/reset", "/auth/email/confirm",
+];
 
 export const http = axios.create({ baseURL: BASE_URL, timeout: 30_000 });
 

@@ -8,7 +8,7 @@ import { renderApp } from "../test/render";
 
 const person = {
   id: "u1", email: "admin@example.com", first_name: "Asha", last_name: "", target_title: null,
-  experience_level: "JUNIOR", date_joined: "2026-01-01T00:00:00Z", is_admin: true,
+  experience_level: "JUNIOR", date_joined: "2026-01-01T00:00:00Z", email_confirmed: true, is_admin: true,
 };
 const asAdmin = { "GET /auth/me": () => ({ data: person }), "GET /admin/jobs/": () => page([job]), "GET /admin/jobs/j1/interview-questions/": () => page([]) };
 const TEXT = `We build kites.\n- React\n- ${"Docker ".repeat(10)}`;

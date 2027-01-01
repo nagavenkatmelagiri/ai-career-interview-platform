@@ -149,7 +149,7 @@ test("the list shows scores and offers to continue an unfinished test", async ()
 
 const person = {
   id: "u1", email: "admin@example.com", first_name: "Asha", last_name: "", target_title: null,
-  experience_level: "JUNIOR", date_joined: "2026-01-01T00:00:00Z", is_admin: true,
+  experience_level: "JUNIOR", date_joined: "2026-01-01T00:00:00Z", email_confirmed: true, is_admin: true,
 };
 const question: PracticeQuestion = {
   id: "q1", area: "DATABASE", topic: "Keys", text: "Which key?", options: ["One", "Two", "Three", "Four"], correct: 2,

@@ -25,6 +25,7 @@ export interface Profile {
   target_title: string | null;
   experience_level: ExperienceLevel;
   date_joined: string;
+  email_confirmed: boolean; // Needed before applying for a job.
   is_admin: boolean; // Only decides which menu is shown. The server checks every request itself.
 }
 

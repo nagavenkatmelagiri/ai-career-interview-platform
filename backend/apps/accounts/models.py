@@ -20,4 +20,11 @@ class User(AbstractUser, TimeStampedUUIDModel):
     # For now, let's just use CharField with a max_length as it's a simple string reference for experience_level.
     experience_level = models.CharField(max_length=50, default='MID_LEVEL')
     
+    # When the person opened the link that was sent to the address. Empty until then.
+    email_verified_at = models.DateTimeField(null=True, blank=True)
+
+    @property
+    def email_confirmed(self) -> bool:
+        return self.email_verified_at is not None
+
     # is_active is built-in to AbstractUser, as well as first_name, last_name, email, password.

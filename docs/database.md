@@ -4,7 +4,7 @@ PostgreSQL 16 with pgvector, accessed through the Django ORM. The models in `bac
 
 | Table | Purpose |
 |---|---|
-| `accounts_user` | Custom user with role and target title |
+| `accounts_user` | Custom user with role, target title and the time the email address was confirmed |
 | `skills_skill` | Canonical skills with aliases, category, optional parent and embedding |
 | `resumes_resume` | Uploaded file details, parsing status, extracted data and embedding |
 | `resumes_resumeskill` | Skills found in a resume |

@@ -9,6 +9,8 @@ import AdminQuestionPage from "./pages/AdminQuestionPage";
 import AdminQuestionsPage from "./pages/AdminQuestionsPage";
 import ApplicationsPage from "./pages/ApplicationsPage";
 import ApplyPage from "./pages/ApplyPage";
+import ConfirmEmailPage from "./pages/ConfirmEmailPage";
+import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import GapsPage from "./pages/GapsPage";
 import HistoryPage from "./pages/HistoryPage";
 import HomePage from "./pages/HomePage";
@@ -26,6 +28,7 @@ import PracticePage from "./pages/PracticePage";
 import PracticeTestPage from "./pages/PracticeTestPage";
 import ProfilePage from "./pages/ProfilePage";
 import RegisterPage from "./pages/RegisterPage";
+import ResetPasswordPage from "./pages/ResetPasswordPage";
 import ResumePage from "./pages/ResumePage";
 import ResumesPage from "./pages/ResumesPage";
 
@@ -36,7 +39,11 @@ export function App() {
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       </Route>
+      {/* Opened from an email, by somebody who may or may not be logged in here. */}
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route path="/confirm-email" element={<ConfirmEmailPage />} />
       <Route element={<RequireLogin />}>
         <Route element={<Layout />}>
           <Route path="/dashboard" element={<HomePage />} />

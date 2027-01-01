@@ -1,9 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, type Browser, type Page } from "@playwright/test";
-import { BACKEND, backendEnv, PYTHON } from "./backend";
+import { BACKEND, backendEnv, EMAILS, PYTHON } from "./backend";
 
 const fixtures = path.join(BACKEND, "tests/fixtures"); // Invented resumes and jobs.
 export const RESUME = path.join(fixtures, "resumes/single_column.pdf");
@@ -57,6 +57,17 @@ export async function logIn(page: Page, account: Account) {
   await page.getByLabel("Password").fill(account.password);
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page.getByRole("heading", { name: /^(Welcome back|Manage jobs$)/ })).toBeVisible();
+}
+
+/** Wait for an email to this person and return the link in it. Only for the tests' own server, which saves emails as files. */
+export async function linkFromEmail(account: Account, page: "confirm-email" | "reset-password"): Promise<string> {
+  const find = () => {
+    const emails = existsSync(EMAILS) ? readdirSync(EMAILS).map((name) => readFileSync(path.join(EMAILS, name), "utf-8")) : [];
+    const email = emails.find((text) => text.includes(`To: ${account.email}`) && text.includes(`/${page}#`));
+    return email?.match(/^http:\S+$/m)?.[0] ?? "";
+  };
+  await expect.poll(find, { timeout: 60_000 }).not.toBe("");
+  return find();
 }
 
 export async function uploadResume(page: Page) {

@@ -60,7 +60,7 @@ Three decisions worth a look:
 - **Data:** PostgreSQL 16 with pgvector, Redis
 - **AI:** sentence-transformers (all-MiniLM-L6-v2), spaCy, Ollama with Qwen3 8B
 - **Website:** React 19, TypeScript, Vite, Tailwind CSS, TanStack Query
-- **Tests:** 739 backend, 112 website and 5 browser tests, plus automatic checks on every pull request
+- **Tests:** 769 backend, 119 website and 6 browser tests, plus automatic checks on every pull request
 
 ## Run it
 
@@ -88,6 +88,8 @@ In a second terminal, from `backend/`, start the worker. Windows needs `--pool=s
 ```powershell
 venv\Scripts\python -m celery -A config worker --pool=solo -l info
 ```
+
+This window also shows the emails that the app would send, such as the link for a new password. Open such a link in your browser.
 
 In a third terminal, from `frontend/`, start the website:
 
