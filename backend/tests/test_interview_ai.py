@@ -19,11 +19,12 @@ class FakeModel:
 
     def __init__(self, *replies, scripts_second_look=False):
         self.scripts_second_look = scripts_second_look
-        self.replies, self.prompts, self.systems = list(replies), [], []
+        self.replies, self.prompts, self.systems, self.schemas = list(replies), [], [], []
 
     def generate_json(self, prompt, *, system, schema, temperature=0.0, seed=0):
         self.prompts.append(json.loads(prompt))
         self.systems.append(system)
+        self.schemas.append(schema)
         if "pairs" in schema["properties"] and not self.scripts_second_look:
             return second_look(*["states"] * len(self.prompts[-1]["pairs"]))
         reply = self.replies.pop(0)
@@ -224,6 +225,17 @@ def test_a_second_look_refuses_opposites_and_mere_mentions():
     model = FakeModel(first, second_look("states", "contradicts", "only_mentions"), scripts_second_look=True)
     assert [item.covered for item in check(model, answer)] == [True, False, False]
     assert "answer" not in model.prompts[1]  # Only the quotes are sent, not everything around them.
+
+
+def test_the_reply_format_fixes_the_number_of_every_point_and_pair():
+    """The 4B model wrote -1 for points it did not find, which made its whole reply unusable."""
+    model = FakeModel({"points": [
+        {"number": number, "quote": "An index speeds reads up", "covered": True} for number in (1, 2)]})
+    check_points(model, lambda a, b: [0.9] * len(a), "Why use an index?", POINTS[:2], "An index speeds reads up a lot.")
+    for schema, name in zip(model.schemas, ("points", "pairs"), strict=True):
+        items = schema["properties"][name]
+        assert [item["properties"]["number"] for item in items["prefixItems"]] == [{"const": 1}, {"const": 2}]
+        assert items["minItems"] == items["maxItems"] == 2
 
 
 def test_an_unusable_second_look_gives_no_credit_by_accident():

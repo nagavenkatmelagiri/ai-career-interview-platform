@@ -8,6 +8,7 @@ import time
 
 from django.conf import settings
 from django.db import transaction
+from django.utils import timezone
 
 from ai.embeddings.encoder import embed_texts
 from ai.interviews.answers import check_points, check_story
@@ -15,15 +16,12 @@ from ai.interviews.questions import write_question
 from ai.interviews.text import remove_contact_details
 from ai.interviews.topics import Topic, TopicKind
 from ai.llm.client import LLMError, LLMUnavailable, OllamaClient
+from apps.interviews.limits import CALL_SECONDS, WRITING_SECONDS
 from apps.interviews.models import InterviewSession, InterviewStatus, InterviewTurn
 from apps.interviews.services import save_score, turn_score
 from apps.interviews.state import is_checked, is_technical
 
 logger = logging.getLogger(__name__)
-
-# Windows workers ignore Celery time limits, so the calls limit themselves.
-CALL_SECONDS = 60
-WRITING_SECONDS = 240
 
 _UNAVAILABLE = {
     "code": "model_unavailable",
@@ -42,6 +40,7 @@ def write_questions(session_id, work_id: str) -> None:
         pk=session_id, is_deleted=False, resume__is_deleted=False, job_description__is_deleted=False).first()
     if session is None or not _is_current(session, work_id):
         return
+    _mark_started(session)
     plan = session.detailed_report["plan"]
     with _failures_recorded(session, work_id):
         turns = []
@@ -88,6 +87,7 @@ def check_answer(turn_id, work_id: str) -> None:
     ).select_related("session__resume").first()
     if turn is None or not _is_current(turn, work_id):
         return
+    _mark_started(turn)
     person = ((turn.session.resume.parsed_json or {}).get("contact") or {}).get("name")
     answer = remove_contact_details(turn.candidate_transcript, person)
     with _failures_recorded(turn, work_id):
@@ -124,6 +124,11 @@ def _is_current(row, work_id: str) -> bool:
     else:
         work, finished = row.feedback_json.get("work", {}), is_checked(row)
     return work.get("id") == work_id and not work.get("error") and not finished
+
+
+def _mark_started(row) -> None:
+    """Count the time from now, so that waiting behind other interviews does not make the work look stalled."""
+    type(row).objects.filter(pk=row.pk).update(updated_at=timezone.now())
 
 
 class _failures_recorded:

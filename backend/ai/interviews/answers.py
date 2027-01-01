@@ -90,11 +90,8 @@ def check_points(llm, similarity, question: str, points: list[str], answer: str)
     """
     if len(words(answer)) < MIN_QUOTE_WORDS:
         return [PointResult(point, False, None) for point in points]
-    schema = _object({"points": {
-        "type": "array", "minItems": len(points), "maxItems": len(points),
-        "items": _object({
-            "number": {"type": "integer"}, "quote": {"type": "string"}, "covered": {"type": "boolean"}}),
-    }})
+    schema = _object({"points": _numbered(
+        len(points), {"quote": {"type": "string"}, "covered": {"type": "boolean"}})})
     prompt = json.dumps({
         "question": question,
         "expected_points": [{"number": number, "point": point} for number, point in enumerate(points, 1)],
@@ -135,12 +132,8 @@ def _second_look(llm, question: str, pairs: list[tuple[str, str]]) -> set[tuple[
     """
     if not pairs:
         return set()
-    schema = _object({"pairs": {
-        "type": "array", "minItems": len(pairs), "maxItems": len(pairs),
-        "items": _object({
-            "number": {"type": "integer"}, "says": {"type": "string"},
-            "verdict": {"type": "string", "enum": list(_VERDICTS)}}),
-    }})
+    schema = _object({"pairs": _numbered(
+        len(pairs), {"says": {"type": "string"}, "verdict": {"type": "string", "enum": list(_VERDICTS)}})})
     prompt = json.dumps({
         "question": question,
         "pairs": [{"number": number, "point": point, "passage": _tidy(quote)}
@@ -230,6 +223,14 @@ def _read_story(reply: dict) -> dict:
 def _check_claim(quote, claimed) -> None:
     if not isinstance(quote, str) or not isinstance(claimed, bool):
         raise ValueError("wrong types")
+
+
+def _numbered(count: int, properties: dict) -> dict:
+    """A list whose items carry the numbers 1 to `count`. Small models lose count when they choose the numbers."""
+    return {
+        "type": "array", "minItems": count, "maxItems": count,
+        "prefixItems": [_object({"number": {"const": number}, **properties}) for number in range(1, count + 1)],
+    }
 
 
 def _object(properties: dict) -> dict:

@@ -2,6 +2,7 @@ import os
 from datetime import timedelta
 from pathlib import Path
 import environ
+from kombu import Queue
 
 from config.production import check_production
 
@@ -12,6 +13,7 @@ env = environ.Env(
     REDIS_URL=(str, "redis://127.0.0.1:6379/0"),
     OLLAMA_BASE_URL=(str, "http://127.0.0.1:11434"),
     OLLAMA_MODEL=(str, "qwen3:8b"),
+    OLLAMA_TIMEOUT=(int, 60),
 )
 # Take environment variables from .env file if it exists
 environ.Env.read_env(os.path.join(BASE_DIR, '.env'))
@@ -222,6 +224,11 @@ CELERY_TASK_SERIALIZER = 'json'
 CELERY_RESULT_SERIALIZER = 'json'
 # Lets separate environments, including tests, share one Redis without taking each other's tasks.
 CELERY_TASK_DEFAULT_QUEUE = env('CELERY_QUEUE', default='celery')
+# Interviews wait for the slow AI model, so they have their own queue and do not hold up resumes and jobs.
+# A worker takes both queues unless -Q names one. Production runs one worker for each.
+INTERVIEW_QUEUE = f'{CELERY_TASK_DEFAULT_QUEUE}-interviews'
+CELERY_TASK_QUEUES = [Queue(CELERY_TASK_DEFAULT_QUEUE), Queue(INTERVIEW_QUEUE)]
+CELERY_TASK_ROUTES = {'interviews.*': {'queue': INTERVIEW_QUEUE}}
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
 CELERY_TASK_TRACK_STARTED = True
 # Enforced only by the prefork pool (Linux). The solo and threads pools used on
@@ -251,3 +258,5 @@ LOGGING = {
 # Ollama (local LLM)
 OLLAMA_BASE_URL = env('OLLAMA_BASE_URL')
 OLLAMA_MODEL = env('OLLAMA_MODEL')
+# Seconds that one reply may take. The other time limits of an interview follow from it, see apps/interviews/limits.py.
+OLLAMA_TIMEOUT = env('OLLAMA_TIMEOUT')

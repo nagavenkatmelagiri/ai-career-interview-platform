@@ -7,16 +7,14 @@ InterviewTurn.feedback_json holds
   "points" or "tips"        the result; its presence means the check is finished
 """
 import uuid
-from datetime import timedelta
 
 from django.db import models
 from django.utils import timezone
 
 from ai.interviews.scoring import Tally
+from apps.interviews.limits import STALE_AFTER
 from apps.interviews.models import InterviewSession, InterviewStatus, InterviewTurn
 
-# Longer than any task may take. After this the worker must have stopped, so allow a retry.
-STALE_AFTER = timedelta(minutes=10)
 _STALLED = {"code": "stalled", "message": "This is taking too long. Please try again."}
 
 

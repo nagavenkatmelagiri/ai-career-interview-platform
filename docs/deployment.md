@@ -4,7 +4,8 @@
 
 ```text
 browser -> web (nginx: website, /api) -> server (Django) -> db, redis
-                                         worker (Celery) -> db, redis, Ollama
+                                         worker (Celery: resumes, jobs) -> db, redis
+                                         interview-worker (Celery) -> db, redis, Ollama
 ```
 
 The containers run without root and cannot change their own files. `db` and `redis` have no way in from outside.
@@ -16,7 +17,7 @@ Copy-Item .env.production.example .env.production   # then fill in the secrets
 docker compose -f docker-compose.production.yml --env-file .env.production up -d --build
 ```
 
-For a trial without a certificate, set `HTTPS=False` and `NUM_PROXIES=1`. Open `http://localhost:8080`. The first build downloads about 1 GB. The `prepare` container then checks the settings, updates the database and loads the skill list and the practice questions. The server and worker wait for it.
+For a trial without a certificate, set `HTTPS=False` and `NUM_PROXIES=1`. Open `http://localhost:8080`. The first build downloads about 1 GB. The `prepare` container then checks the settings, updates the database and loads the skill list and the practice questions. The server and both workers wait for it.
 
 Only an administrator can add jobs and practice questions. Create that account once, with the email address in small letters for both the username and the email:
 
@@ -25,6 +26,15 @@ docker compose -f docker-compose.production.yml --env-file .env.production exec 
 ```
 
 Interviews need Ollama. If it cannot be reached, everything else works and interviews show an error with a retry button. Docker Desktop reaches Ollama on the same computer at `host.docker.internal`. On a Linux server, Ollama must also listen on Docker's private address; do not open it to the internet.
+
+On a server without a graphics card, use the smaller model and allow more time for each reply. Run `ollama pull qwen3:4b-instruct`, then set these in `.env.production`:
+
+```text
+OLLAMA_MODEL=qwen3:4b-instruct
+OLLAMA_TIMEOUT=180
+```
+
+The other time limits of an interview follow from `OLLAMA_TIMEOUT`. Measure a few replies on the server and set it to about three times the slowest one.
 
 `docker compose -f docker-compose.production.yml --env-file .env.production down` stops everything and keeps the data. **Adding `-v` erases the database and all resumes.**
 
@@ -43,7 +53,7 @@ docker compose -f docker-compose.production.yml --env-file .env.production run -
 To put it back, which replaces the current data, stop the app first and add `--replace`:
 
 ```powershell
-docker compose -f docker-compose.production.yml --env-file .env.production stop server worker
+docker compose -f docker-compose.production.yml --env-file .env.production stop server worker interview-worker
 docker compose -f docker-compose.production.yml --env-file .env.production run --rm restore 2026-01-31-120000 --replace
 docker compose -f docker-compose.production.yml --env-file .env.production up -d
 ```

@@ -10,8 +10,8 @@ if [ "${2:-}" != "--replace" ]; then
     exit 0
 fi
 # Docker knows these names only while the containers run.
-if getent hosts server || getent hosts worker; then
-    echo "Nothing was changed. Stop the server and worker first." >&2
+if getent hosts server || getent hosts worker || getent hosts interview-worker; then
+    echo "Nothing was changed. Stop the server and both workers first." >&2
     exit 1
 fi
 # The extension belongs to the administrator and is already there.
